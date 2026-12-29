@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { RotateCcw, Box, Layers, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
-import { useTheme } from "@/lib/theme-context";
 
 interface ModelViewerProps {
   file?: File | null;
@@ -24,7 +23,6 @@ export default function ModelViewer({
   title = "3D preview",
   onModelLoaded,
 }: ModelViewerProps) {
-  const { theme } = useTheme();
   const mountRef = useRef<HTMLDivElement>(null);
   const [wireframe, setWireframe] = useState(false);
   const [activeColor, setActiveColor] = useState(defaultColor);
@@ -121,7 +119,7 @@ export default function ModelViewer({
 
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.background = new THREE.Color(theme === "dark" ? 0x1b1a1c : 0xf8f8f8);
+    scene.background = new THREE.Color(0xf8f8f8);
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 2000);
     camera.position.set(45, 35, 90);
@@ -154,12 +152,7 @@ export default function ModelViewer({
     fillLight.position.set(0, -60, 40);
     scene.add(fillLight);
 
-    const gridHelper = new THREE.GridHelper(
-      160,
-      16,
-      0xdc143c,
-      theme === "dark" ? 0x2f2e32 : 0xdedee0
-    );
+    const gridHelper = new THREE.GridHelper(160, 16, 0xdc143c, 0xdedee0);
     gridHelper.position.y = -22;
     scene.add(gridHelper);
     gridRef.current = gridHelper;
@@ -261,14 +254,6 @@ export default function ModelViewer({
       renderer.dispose();
     };
   }, [file, fileBuffer]);
-
-  useEffect(() => {
-    if (sceneRef.current) {
-      sceneRef.current.background = new THREE.Color(
-        theme === "dark" ? 0x1b1a1c : 0xf8f8f8
-      );
-    }
-  }, [theme]);
 
   useEffect(() => {
     if (meshRef.current) {

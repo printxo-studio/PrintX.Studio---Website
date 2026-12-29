@@ -5,7 +5,6 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PwaRegister from "@/components/layout/PwaRegister";
 import { AuthProvider } from "@/lib/auth-context";
-import { ThemeProvider } from "@/lib/theme-context";
 import AuthModal from "@/components/auth/AuthModal";
 
 const urbanist = Urbanist({
@@ -69,7 +68,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <head>
         <link rel="icon" type="image/png" href="/logo-icon.png?v=3" />
         <link rel="shortcut icon" href="/logo-icon.png?v=3" />
@@ -78,17 +77,15 @@ export default function RootLayout({
       <body
         className={`${urbanist.className} bg-[var(--bg-canvas)] text-[var(--ink)] min-h-screen flex flex-col antialiased selection:bg-[var(--accent)] selection:text-white`}
       >
-        <ThemeProvider>
-          <AuthProvider>
-            <PwaRegister />
-            <Navbar />
-            <main className="flex-1 lg:pl-[96px] safe-bottom-pad lg:pb-10">
-              {children}
-            </main>
-            <Footer />
-            <AuthModal />
-          </AuthProvider>
-        </ThemeProvider>
+        <AuthProvider>
+          <PwaRegister />
+          <Navbar />
+          <main className="flex-1 lg:pl-[96px] safe-bottom-pad lg:pb-10">
+            {children}
+          </main>
+          <Footer />
+          <AuthModal />
+        </AuthProvider>
       </body>
     </html>
   );

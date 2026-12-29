@@ -11,12 +11,9 @@ import {
   User as UserIcon,
   Search,
   ShoppingCart,
-  Sun,
-  Moon,
 } from "lucide-react";
 import { useCart, useWishlist } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
-import { useTheme } from "@/lib/theme-context";
 import BrandLogo from "./BrandLogo";
 import CartDrawer from "../cart/CartDrawer";
 
@@ -27,7 +24,6 @@ function NavbarContent() {
   const { totalItemsCount } = useCart();
   const { wishlistIds } = useWishlist();
   const { customer, openAuthModal } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -46,14 +42,6 @@ function NavbarContent() {
     e.preventDefault();
     const trimmed = searchTerm.trim();
     router.push(trimmed ? `/products?search=${encodeURIComponent(trimmed)}` : "/products");
-  };
-
-  const handleThemeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    toggleTheme({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    });
   };
 
   const accountTab = searchParams.get("tab");
@@ -119,15 +107,12 @@ function NavbarContent() {
 
   return (
     <>
-      {/* Top Row Header */}
-      <header className="sticky top-0 z-30 w-full bg-[var(--bg-canvas)]/90 backdrop-blur-md border-b border-[var(--border-subtle)] lg:pl-[96px] transition-colors duration-300">
+      <header className="sticky top-0 z-30 w-full bg-[var(--bg-canvas)]/90 backdrop-blur-md border-b border-[var(--border-subtle)] lg:pl-[96px]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2.5 sm:gap-3">
-          {/* Brand Logo */}
           <Link href="/" className="min-h-[44px] flex items-center shrink-0">
             <BrandLogo showTagline />
           </Link>
 
-          {/* Desktop Search Bar */}
           <form
             onSubmit={handleDesktopSearch}
             className="hidden lg:flex flex-1 max-w-md xl:max-w-lg relative"
@@ -152,34 +137,7 @@ function NavbarContent() {
             </button>
           </form>
 
-          {/* Right Actions: Theme Toggle, Cart & Sign In / Profile */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Animated Light/Dark Toggle */}
-            <button
-              type="button"
-              onClick={handleThemeClick}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="relative min-w-[44px] min-h-[44px] rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--ink)] hover:border-[var(--border-strong)] flex items-center justify-center overflow-hidden transition-colors"
-            >
-              <Sun
-                className={`w-[18px] h-[18px] absolute transition-all duration-300 ${
-                  theme === "dark"
-                    ? "rotate-0 scale-100 opacity-100"
-                    : "-rotate-90 scale-0 opacity-0"
-                }`}
-                strokeWidth={1.75}
-              />
-              <Moon
-                className={`w-[18px] h-[18px] absolute transition-all duration-300 ${
-                  theme === "light"
-                    ? "rotate-0 scale-100 opacity-100"
-                    : "rotate-90 scale-0 opacity-0"
-                }`}
-                strokeWidth={1.75}
-              />
-            </button>
-
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
@@ -222,7 +180,6 @@ function NavbarContent() {
         </div>
       </header>
 
-      {/* Desktop: Slim Floating Side Rail */}
       <aside
         aria-label="Primary navigation"
         className="hidden lg:flex fixed left-4 top-1/2 -translate-y-1/2 z-40 flex-col items-center gap-2 p-2 rounded-[32px] app-float-bar"
@@ -253,7 +210,6 @@ function NavbarContent() {
         })}
       </aside>
 
-      {/* Mobile: Floating Black Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-[calc(100%-24px)] max-w-[430px]"
@@ -288,7 +244,6 @@ function NavbarContent() {
         </div>
       </nav>
 
-      {/* Floating Rounded Cart Window */}
       <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
     </>
   );

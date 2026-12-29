@@ -97,7 +97,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 Add <strong>{formatCurrency(remainingForFreeShipping)}</strong> more for free shipping
               </span>
             ) : (
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="font-semibold text-emerald-700">
                 Free express delivery unlocked
               </span>
             )}
@@ -235,7 +235,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             </form>
 
             {coupon && (
-              <div className="flex items-center justify-between px-3.5 py-2 bg-emerald-500/15 rounded-[14px] text-xs text-emerald-700 dark:text-emerald-300">
+              <div className="flex items-center justify-between px-3.5 py-2 bg-emerald-500/15 rounded-[14px] text-xs text-emerald-700">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Sparkles className="w-3.5 h-3.5" />
                   Code &apos;{coupon.code}&apos; (-{formatCurrency(discount)})
@@ -260,7 +260,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 <span className="text-[var(--ink)] font-medium">{formatCurrency(subtotal)}</span>
               </div>
               {discount > 0 && (
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                <div className="flex justify-between text-emerald-700 font-medium">
                   <span>Discount</span>
                   <span>-{formatCurrency(discount)}</span>
                 </div>

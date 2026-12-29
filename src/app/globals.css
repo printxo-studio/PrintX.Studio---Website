@@ -1,10 +1,7 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @layer base {
   :root {
-    /* Core Palette from Swatch: #DC143C (Crimson), #F5F5F5 (Off-White), #171617 (Obsidian) */
     --bg-canvas: #f5f5f5;
     --bg-surface: #ffffff;
     --bg-subtle: #eaeaea;
@@ -34,32 +31,6 @@
     --shadow-float: 0 14px 36px -8px rgba(23, 22, 23, 0.28);
   }
 
-  .dark {
-    --bg-canvas: #171617;
-    --bg-surface: #201f21;
-    --bg-subtle: #2a292c;
-    --bg-input: #1b1a1c;
-    --ink: #f5f5f5;
-    --ink-muted: #a1a1a6;
-    --accent: #dc143c;
-    --accent-hover: #e63946;
-    --accent-ink: #ffffff;
-
-    --float-bar-bg: #0c0c0d;
-    --float-bar-ink: #f5f5f5;
-
-    --tile-pink: #2c1b20;
-    --tile-blue: #1b242e;
-    --tile-lilac: #261f2c;
-    --tile-sage: #252427;
-
-    --border-subtle: #2f2e32;
-    --border-strong: #434147;
-
-    --shadow-card: 0 8px 28px -6px rgba(0, 0, 0, 0.45);
-    --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.65);
-  }
-
   html {
     background-color: var(--bg-canvas);
     color: var(--ink);
@@ -71,7 +42,6 @@
     color: var(--ink);
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.35s ease, color 0.35s ease;
   }
 
   *:focus-visible {
@@ -80,27 +50,11 @@
   }
 }
 
-/* View Transition API styling for animated circular theme reveal */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(root) {
-  z-index: 1;
-}
-
-::view-transition-new(root) {
-  z-index: 9999;
-}
-
 .app-card {
   background-color: var(--bg-surface);
   border-radius: var(--radius-card);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.25s ease;
 }
 
 .app-input {
@@ -108,7 +62,7 @@
   border-radius: var(--radius-input);
   border: 1px solid var(--border-subtle);
   color: var(--ink);
-  transition: border-color 0.15s ease, background-color 0.3s ease, color 0.3s ease;
+  transition: border-color 0.15s ease;
 }
 
 .app-input::placeholder {
@@ -180,142 +134,130 @@
   }
 }
 
-/* --- How It Works Digital Engineering Infographic Animations --- */
-@keyframes cadWireSpin {
-  0%,
-  100% {
-    transform: perspective(420px) rotateY(-24deg) rotateX(10deg) scale(0.98);
-  }
-  50% {
-    transform: perspective(420px) rotateY(24deg) rotateX(-8deg) scale(1.03);
-  }
+/*
+ * From Uiverse.io by eslam-hany - https://uiverse.io/eslam-hany/nasty-zebra-54
+ * MIT License, Copyright (c) eslam-hany (Eslam Hany)
+ * Scoped as .uiverse-zebra-card to avoid collisions and adapted to PrintX Studio palette.
+ */
+.uiverse-zebra-card {
+  position: relative;
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  cursor: pointer;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
 }
 
-@keyframes sliceExplode {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  45%,
-  55% {
-    transform: translateY(var(--slice-offset, -10px));
-  }
+.uiverse-zebra-card::before,
+.uiverse-zebra-card::after {
+  position: absolute;
+  content: "";
+  width: 20%;
+  height: 20%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--accent);
+  transition: all 0.5s ease;
+  z-index: 20;
+  pointer-events: none;
 }
 
-@keyframes nozzleTravel {
+.uiverse-zebra-card::before {
+  top: 0;
+  right: 0;
+  border-radius: 0 15px 0 100%;
+  background-color: rgba(220, 20, 60, 0.88);
+}
+
+.uiverse-zebra-card::after {
+  bottom: 0;
+  left: 0;
+  border-radius: 0 100% 0 15px;
+  background-color: rgba(23, 22, 23, 0.88);
+}
+
+.uiverse-zebra-card:hover::before,
+.uiverse-zebra-card:hover::after {
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+  transition: all 0.5s ease;
+}
+
+.uiverse-zebra-card:hover::after {
+  content: attr(data-hover);
+  background-color: var(--accent);
+  color: #ffffff;
+  padding: 1rem;
+  text-align: center;
+}
+
+/* Process arrow nudge animation for How It Works */
+@keyframes processArrowX {
   0%,
   100% {
     transform: translateX(0px);
-  }
-  25% {
-    transform: translateX(34px);
-  }
-  50% {
-    transform: translateX(12px);
-  }
-  75% {
-    transform: translateX(44px);
-  }
-}
-
-@keyframes printDeposit {
-  0% {
-    transform: scaleY(0.15);
     opacity: 0.55;
   }
   50% {
-    transform: scaleY(1);
+    transform: translateX(5px);
     opacity: 1;
-  }
-  85% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleY(0.15);
-    opacity: 0.55;
   }
 }
 
-@keyframes opticalScan {
+@keyframes processArrowY {
   0%,
   100% {
-    transform: translateY(-22px);
-    opacity: 0.35;
+    transform: translateY(0px);
+    opacity: 0.55;
   }
   50% {
-    transform: translateY(24px);
+    transform: translateY(4px);
     opacity: 1;
   }
 }
 
-@keyframes stagePulse1 {
-  0%, 24% { opacity: 1; filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.55)); }
-  28%, 100% { opacity: 0.65; filter: none; }
-}
-@keyframes stagePulse2 {
-  0%, 22% { opacity: 0.65; filter: none; }
-  25%, 49% { opacity: 1; filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.55)); }
-  53%, 100% { opacity: 0.65; filter: none; }
-}
-@keyframes stagePulse3 {
-  0%, 47% { opacity: 0.65; filter: none; }
-  50%, 74% { opacity: 1; filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.55)); }
-  78%, 100% { opacity: 0.65; filter: none; }
-}
-@keyframes stagePulse4 {
-  0%, 72% { opacity: 0.65; filter: none; }
-  75%, 99% { opacity: 1; filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.55)); }
-  100% { opacity: 0.65; filter: none; }
+.anim-arrow-x {
+  animation: processArrowX 1.6s ease-in-out infinite;
 }
 
-.anim-cad-spin {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cadWireSpin 10s linear infinite;
+.anim-arrow-y {
+  animation: processArrowY 1.6s ease-in-out infinite;
 }
 
-.anim-slice-layer {
-  animation: sliceExplode 5s ease-in-out infinite;
+/* Infinite horizontal marquee carousel for real customer reviews */
+@keyframes reviewMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
 
-.anim-nozzle {
-  animation: nozzleTravel 4s ease-in-out infinite;
+.review-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: reviewMarquee 32s linear infinite;
 }
 
-.anim-print-deposit {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: printDeposit 6s ease-in-out infinite;
-}
-
-.anim-optical-scan {
-  animation: opticalScan 3.4s ease-in-out infinite;
-}
-
-.anim-stage-1 {
-  animation: stagePulse1 12s ease-in-out infinite;
-}
-.anim-stage-2 {
-  animation: stagePulse2 12s ease-in-out infinite;
-}
-.anim-stage-3 {
-  animation: stagePulse3 12s ease-in-out infinite;
-}
-.anim-stage-4 {
-  animation: stagePulse4 12s ease-in-out infinite;
+.review-marquee-wrap:hover .review-marquee-track,
+.review-marquee-wrap:focus-within .review-marquee-track {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anim-cad-spin,
-  .anim-slice-layer,
-  .anim-nozzle,
-  .anim-print-deposit,
-  .anim-optical-scan,
-  .anim-stage-1,
-  .anim-stage-2,
-  .anim-stage-3,
-  .anim-stage-4 {
+  .anim-arrow-x,
+  .anim-arrow-y,
+  .review-marquee-track {
     animation: none !important;
   }
 }

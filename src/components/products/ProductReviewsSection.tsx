@@ -197,7 +197,7 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
             {errorMsg && <p className="text-[var(--accent)] text-xs font-medium">{errorMsg}</p>}
 
             {submitSuccess && (
-              <div className="p-3 rounded-[14px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-[14px] bg-emerald-500/15 text-emerald-700 text-xs flex items-center gap-2">
                 <Check className="w-4 h-4 shrink-0" />
                 <span>Thank you! Your review has been published.</span>
               </div>
@@ -240,7 +240,7 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
                         <span className="font-semibold text-sm text-[var(--ink)]">
                           {rev.reviewerName}
                         </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700">
                           <ShieldCheck className="w-3 h-3" /> Verified
                         </span>
                       </div>
