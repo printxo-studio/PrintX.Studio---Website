@@ -3,15 +3,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import {
-  RotateCcw,
-  Box,
-  Layers,
-  RefreshCw,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-} from "lucide-react";
+import { RotateCcw, Box, Layers, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import { useTheme } from "@/lib/theme-context";
 
 interface ModelViewerProps {
   file?: File | null;
@@ -25,13 +18,13 @@ interface ModelViewerProps {
 
 export default function ModelViewer({
   file,
-  fileUrl,
   fileBuffer,
-  defaultColor = "#E50914",
+  defaultColor = "#DC143C",
   dimensions: propDimensions = { x: 120, y: 120, z: 140 },
-  title = "3D Interactive Simulation",
+  title = "3D preview",
   onModelLoaded,
 }: ModelViewerProps) {
+  const { theme } = useTheme();
   const mountRef = useRef<HTMLDivElement>(null);
   const [wireframe, setWireframe] = useState(false);
   const [activeColor, setActiveColor] = useState(defaultColor);
@@ -52,20 +45,18 @@ export default function ModelViewer({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const colors = [
-    { name: "Crimson Red", hex: "#E50914" },
-    { name: "Stealth Black", hex: "#18181B" },
-    { name: "Cyber Silver", hex: "#CBD5E1" },
-    { name: "Bone White", hex: "#F8FAFC" },
-    { name: "Electric Blue", hex: "#2563EB" },
+    { name: "Crimson Red", hex: "#DC143C" },
+    { name: "Obsidian Black", hex: "#171617" },
+    { name: "Studio Slate", hex: "#4B5563" },
+    { name: "Off-White", hex: "#F5F5F5" },
+    { name: "Cobalt Blue", hex: "#2563EB" },
   ];
 
-  // Helper to load geometry into scene
   const setupGeometry = (
     geometry: THREE.BufferGeometry,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera
   ) => {
-    // Remove previous mesh
     if (meshRef.current) {
       scene.remove(meshRef.current);
       meshRef.current.geometry.dispose();
@@ -84,7 +75,9 @@ export default function ModelViewer({
     const dimX = Math.round(size.x) || 120;
     const dimY = Math.round(size.y) || 120;
     const dimZ = Math.round(size.z) || 140;
-    const triangleCount = geometry.attributes.position ? Math.round(geometry.attributes.position.count / 3) : 24000;
+    const triangleCount = geometry.attributes.position
+      ? Math.round(geometry.attributes.position.count / 3)
+      : 24000;
     const estVol = Math.round(((dimX * dimY * dimZ) / 1000) * 0.38 * 10) / 10;
 
     const specs = {
@@ -99,8 +92,8 @@ export default function ModelViewer({
 
     const material = new THREE.MeshStandardMaterial({
       color: new THREE.Color(activeColor),
-      roughness: 0.3,
-      metalness: 0.35,
+      roughness: 0.35,
+      metalness: 0.25,
       wireframe: wireframe,
     });
 
@@ -111,12 +104,10 @@ export default function ModelViewer({
     scene.add(mesh);
     meshRef.current = mesh;
 
-    // Position build plate right at bottom edge of model
     if (gridRef.current) {
       gridRef.current.position.y = -size.y / 2;
     }
 
-    // Fit camera nicely
     const maxDim = Math.max(size.x, size.y, size.z, 50);
     camera.position.set(maxDim * 0.9, maxDim * 0.7, maxDim * 1.5);
     camera.lookAt(0, 0, 0);
@@ -128,18 +119,15 @@ export default function ModelViewer({
     const width = container.clientWidth || 420;
     const height = container.clientHeight || 360;
 
-    // 1. Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.background = new THREE.Color(0x09090b);
+    scene.background = new THREE.Color(theme === "dark" ? 0x1b1a1c : 0xf8f8f8);
 
-    // 2. Camera: centered view
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 2000);
     camera.position.set(45, 35, 90);
     camera.lookAt(0, 0, 0);
     cameraRef.current = camera;
 
-    // 3. Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -150,30 +138,32 @@ export default function ModelViewer({
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    // 4. Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
     scene.add(ambientLight);
 
-    const mainLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.4);
     mainLight.position.set(80, 120, 80);
     mainLight.castShadow = true;
     scene.add(mainLight);
 
-    const rimLight = new THREE.DirectionalLight(0xe50914, 1.8);
+    const rimLight = new THREE.DirectionalLight(0xdc143c, 1.0);
     rimLight.position.set(-80, 40, -60);
     scene.add(rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.6);
+    const fillLight = new THREE.DirectionalLight(0x94a3b8, 0.6);
     fillLight.position.set(0, -60, 40);
     scene.add(fillLight);
 
-    // 5. 3D Print Build Plate Grid
-    const gridHelper = new THREE.GridHelper(160, 16, 0xe50914, 0x27272a);
+    const gridHelper = new THREE.GridHelper(
+      160,
+      16,
+      0xdc143c,
+      theme === "dark" ? 0x2f2e32 : 0xdedee0
+    );
     gridHelper.position.y = -22;
     scene.add(gridHelper);
     gridRef.current = gridHelper;
 
-    // 6. Load file if provided, otherwise sleek default mechanical demo part
     if (file && file.name.toLowerCase().endsWith(".stl")) {
       setIsLoadingModel(true);
       const reader = new FileReader();
@@ -199,12 +189,10 @@ export default function ModelViewer({
         console.error("Failed to parse buffer:", err);
       }
     } else {
-      // Default: Centered precision mechanical bracket shape
       const defaultGeometry = new THREE.TorusKnotGeometry(18, 5.5, 96, 24);
       setupGeometry(defaultGeometry, scene, camera);
     }
 
-    // 7. Mouse drag interaction
     let isDragging = false;
     let previousMousePosition = { x: 0, y: 0 };
 
@@ -217,10 +205,8 @@ export default function ModelViewer({
       if (!isDragging || !meshRef.current) return;
       const deltaX = e.clientX - previousMousePosition.x;
       const deltaY = e.clientY - previousMousePosition.y;
-
       meshRef.current.rotation.y += deltaX * 0.01;
       meshRef.current.rotation.x += deltaY * 0.01;
-
       previousMousePosition = { x: e.clientX, y: e.clientY };
     };
 
@@ -242,7 +228,6 @@ export default function ModelViewer({
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
 
-    // Animation Loop
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
@@ -277,7 +262,14 @@ export default function ModelViewer({
     };
   }, [file, fileBuffer]);
 
-  // Update material properties dynamically without re-mounting
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.background = new THREE.Color(
+        theme === "dark" ? 0x1b1a1c : 0xf8f8f8
+      );
+    }
+  }, [theme]);
+
   useEffect(() => {
     if (meshRef.current) {
       const mat = meshRef.current.material as THREE.MeshStandardMaterial;
@@ -299,102 +291,117 @@ export default function ModelViewer({
 
   const handleZoom = (delta: number) => {
     if (cameraRef.current) {
-      cameraRef.current.position.z = Math.max(20, Math.min(cameraRef.current.position.z + delta, 300));
+      cameraRef.current.position.z = Math.max(
+        20,
+        Math.min(cameraRef.current.position.z + delta, 300)
+      );
     }
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950 flex flex-col w-full h-[380px] shadow-2xl">
-      {/* Viewer Overlay Header */}
-      <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 bg-zinc-900/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-zinc-800 text-xs text-white">
-          <Box className="w-3.5 h-3.5 text-red-500" />
-          <span className="font-semibold truncate max-w-[200px]">{title}</span>
+    <div className="relative rounded-[24px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-input)] flex flex-col w-full h-[360px] sm:h-[400px]">
+      <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2 bg-[var(--bg-surface)]/95 backdrop-blur-sm px-3 min-h-[44px] rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink)] max-w-[42%] sm:max-w-[55%]">
+          <Box className="w-4 h-4 text-[var(--accent)] shrink-0" />
+          <span className="hidden sm:inline font-semibold truncate">{title}</span>
           {isLoadingModel && (
-            <span className="text-[10px] text-red-400 font-normal animate-pulse">• Slicing STL...</span>
+            <span className="text-[11px] text-[var(--ink-muted)] animate-pulse shrink-0">
+              Reading...
+            </span>
           )}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="pointer-events-auto flex items-center gap-1">
           <button
+            type="button"
             onClick={() => handleZoom(-15)}
-            className="p-1.5 rounded-lg text-xs bg-zinc-900/80 text-zinc-300 border border-zinc-800 hover:text-white backdrop-blur-md"
-            title="Zoom In"
+            className="w-11 h-11 rounded-full bg-[var(--bg-surface)]/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] flex items-center justify-center"
+            title="Zoom in"
+            aria-label="Zoom in"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => handleZoom(15)}
-            className="p-1.5 rounded-lg text-xs bg-zinc-900/80 text-zinc-300 border border-zinc-800 hover:text-white backdrop-blur-md"
-            title="Zoom Out"
+            className="w-11 h-11 rounded-full bg-[var(--bg-surface)]/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] flex items-center justify-center"
+            title="Zoom out"
+            aria-label="Zoom out"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => setWireframe(!wireframe)}
-            className={`p-1.5 rounded-lg text-xs backdrop-blur-md border transition-all ${
+            className={`w-11 h-11 rounded-full border flex items-center justify-center transition-colors ${
               wireframe
-                ? "bg-red-600 text-white border-red-500"
-                : "bg-zinc-900/80 text-zinc-300 border-zinc-800 hover:text-white"
+                ? "bg-[var(--accent)] text-white border-[var(--accent)]"
+                : "bg-[var(--bg-surface)]/95 text-[var(--ink)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface)]"
             }`}
-            title="Toggle Wireframe Layer View"
+            title="Wireframe view"
+            aria-label="Toggle wireframe"
           >
-            <Layers className="w-3.5 h-3.5" />
+            <Layers className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => setIsRotating(!isRotating)}
-            className={`p-1.5 rounded-lg text-xs backdrop-blur-md border transition-all ${
+            className={`w-11 h-11 rounded-full border flex items-center justify-center transition-colors ${
               isRotating
-                ? "bg-zinc-800 text-red-400 border-zinc-700"
-                : "bg-zinc-900/80 text-zinc-400 border-zinc-800"
+                ? "bg-[var(--accent)] text-white border-[var(--accent)]"
+                : "bg-[var(--bg-surface)]/95 text-[var(--ink)] border-[var(--border-subtle)]"
             }`}
-            title="Toggle Auto Rotation"
+            title="Toggle rotation"
+            aria-label="Toggle auto rotation"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRotating ? "animate-spin" : ""}`} style={{ animationDuration: "8s" }} />
+            <RefreshCw className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={handleReset}
-            className="p-1.5 rounded-lg text-xs bg-zinc-900/80 text-zinc-300 border border-zinc-800 hover:text-white backdrop-blur-md"
-            title="Reset Camera View"
+            className="w-11 h-11 rounded-full bg-[var(--bg-surface)]/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] flex items-center justify-center"
+            title="Reset view"
+            aria-label="Reset camera view"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* WebGL Canvas Container */}
-      <div ref={mountRef} className="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-[280px]" />
+      <div
+        ref={mountRef}
+        className="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-[260px]"
+      />
 
-      {/* Bottom Controls Bar */}
       <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        {/* Filament Color Swatches */}
-        <div className="pointer-events-auto flex items-center gap-1.5 bg-zinc-900/90 backdrop-blur-md p-1.5 rounded-xl border border-zinc-800">
-          <span className="text-[10px] uppercase font-bold text-zinc-400 px-1.5">Color:</span>
+        <div className="pointer-events-auto flex items-center gap-1.5 bg-[var(--bg-surface)]/95 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)]">
           {colors.map((c) => (
             <button
               key={c.hex}
+              type="button"
               onClick={() => setActiveColor(c.hex)}
-              className={`w-5 h-5 rounded-full border-2 transition-transform ${
-                activeColor === c.hex ? "scale-110 border-white ring-2 ring-red-500/40" : "border-zinc-700 hover:scale-105"
+              className={`w-5 h-5 rounded-full border transition-transform ${
+                activeColor === c.hex
+                  ? "scale-110 border-[var(--accent)] ring-2 ring-[var(--accent)]/30"
+                  : "border-[var(--border-strong)] hover:scale-105"
               }`}
               style={{ backgroundColor: c.hex }}
               title={c.name}
+              aria-label={`Preview color ${c.name}`}
             />
           ))}
         </div>
 
-        {/* CAD Specs HUD */}
-        <div className="pointer-events-auto flex items-center gap-3 bg-zinc-900/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-zinc-800 text-[11px] text-zinc-300">
+        <div className="pointer-events-auto flex items-center gap-2 bg-[var(--bg-surface)]/95 backdrop-blur-sm px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
           <span>
-            Dim: <strong className="text-white">{modelSpecs.x}×{modelSpecs.y}×{modelSpecs.z}mm</strong>
+            <strong className="text-[var(--ink)]">
+              {modelSpecs.x}×{modelSpecs.y}×{modelSpecs.z}
+            </strong>{" "}
+            mm
           </span>
-          <span className="text-zinc-600">•</span>
+          <span>•</span>
           <span>
-            Vol: <strong className="text-red-400">{modelSpecs.volumeCm3} cm³</strong>
-          </span>
-          <span className="text-zinc-600">•</span>
-          <span className="text-zinc-400">
-            {modelSpecs.triangles.toLocaleString()} polys
+            <strong className="text-[var(--ink)]">{modelSpecs.volumeCm3}</strong> cm³
           </span>
         </div>
       </div>

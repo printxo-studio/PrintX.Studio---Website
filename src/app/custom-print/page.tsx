@@ -1,29 +1,81 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   UploadCloud,
-  FileText,
-  Layers,
   CheckCircle2,
   AlertCircle,
-  Clock,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
   ShieldCheck,
   Box,
   Trash2,
 } from "lucide-react";
 import ModelViewer from "@/components/3d/ModelViewer";
 import { generateRequestNumber } from "@/lib/utils";
+import { useAuth } from "@/lib/auth-context";
+
+const MATERIAL_OPTIONS = [
+  {
+    value: "PLA+ High Precision",
+    title: "PLA+ High Precision",
+    tag: "Popular",
+    tile: "bg-[var(--tile-sage)]",
+    note: "Stiff, crisp surface for display & enclosures",
+  },
+  {
+    value: "PETG Industrial Pro",
+    title: "PETG Industrial Pro",
+    tag: "75°C Tough",
+    tile: "bg-[var(--tile-blue)]",
+    note: "Impact & weather-resistant functional parts",
+  },
+  {
+    value: "Carbon Fiber PLA",
+    title: "Carbon Fiber PLA",
+    tag: "Ultra Rigid",
+    tile: "bg-[var(--tile-pink)]",
+    note: "Matte composite stiffness for brackets",
+  },
+  {
+    value: "8K Monochrome Resin",
+    title: "8K Monochrome Resin",
+    tag: "0.025mm",
+    tile: "bg-[var(--tile-lilac)]",
+    note: "Microscopic smoothness for miniatures & masters",
+  },
+  {
+    value: "ABS Tough",
+    title: "ABS Tough",
+    tag: "Heat Safe",
+    tile: "bg-[var(--bg-canvas)]",
+    note: "Durable mechanical housing & vapor smoothable",
+  },
+  {
+    value: "Flexible TPU 95A",
+    title: "Flexible TPU 95A",
+    tag: "Elastic",
+    tile: "bg-[var(--bg-canvas)]",
+    note: "Rubber-like gaskets, dampers & grips",
+  },
+];
 
 export default function CustomPrintPage() {
-  const router = useRouter();
+  const { customer } = useAuth();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   const [files, setFiles] = useState<{ name: string; size: number; type: string }[]>([]);
   const [rawFiles, setRawFiles] = useState<File[]>([]);
+  const [cadSpecs, setCadSpecs] = useState<{
+    x: number;
+    y: number;
+    z: number;
+    volumeCm3: number;
+    triangles: number;
+  } | null>(null);
+
   const [projectTitle, setProjectTitle] = useState("");
   const [description, setDescription] = useState("");
   const [intendedUse, setIntendedUse] = useState("Display / Aesthetics");
@@ -32,19 +84,34 @@ export default function CustomPrintPage() {
   const [preferredColor, setPreferredColor] = useState("Matte Black");
   const [finish, setFinish] = useState("Standard Cleaned (0.16mm)");
   const [targetBudget, setTargetBudget] = useState("");
-  const [deadline, setDeadline] = useState("");
+  const [deadline] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
 
-  const [hasUploadedModel, setHasUploadedModel] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successRequestId, setSuccessRequestId] = useState<string | null>(null);
+  const [quoteNumber, setQuoteNumber] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [stepError, setStepError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (customer) {
+      if (customer.name && !guestName) setGuestName(customer.name);
+      if (customer.email && !guestEmail) setGuestEmail(customer.email);
+      if (customer.phone && !guestPhone) setGuestPhone(customer.phone);
+      if ((customer.city || customer.pincode) && !shippingAddress) {
+        setShippingAddress(
+          [customer.city, customer.pincode].filter(Boolean).join(" - ")
+        );
+      }
+    }
+  }, [customer]);
 
   const handleFileDrop = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError(null);
+    setStepError(null);
     if (!e.target.files || e.target.files.length === 0) return;
 
     const fileList = Array.from(e.target.files);
@@ -54,7 +121,6 @@ export default function CustomPrintPage() {
       type: f.name.split(".").pop()?.toLowerCase() || "",
     }));
 
-    // Check extensions
     const invalid = newFiles.some(
       (f) => !["stl", "obj", "3mf", "step", "stp", "pdf", "png", "jpg"].includes(f.type)
     );
@@ -66,22 +132,32 @@ export default function CustomPrintPage() {
 
     setFiles((prev) => [...prev, ...newFiles]);
     setRawFiles((prev) => [...prev, ...fileList]);
-    setHasUploadedModel(true);
   };
 
   const removeFile = (index: number) => {
-    setFiles((prev) => {
-      const updated = prev.filter((_, i) => i !== index);
-      if (updated.length === 0) setHasUploadedModel(false);
-      return updated;
-    });
+    setFiles((prev) => prev.filter((_, i) => i !== index));
     setRawFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const goToStep = (target: 1 | 2 | 3) => {
+    setStepError(null);
+    if (target > 1 && files.length === 0) {
+      setStepError("Upload at least one 3D CAD file or reference diagram first.");
+      return;
+    }
+    if (target === 3 && (!projectTitle.trim() || !description.trim())) {
+      setStepError("Please enter a project title and requirements before continuing.");
+      return;
+    }
+    setStep(target);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setStepError(null);
     if (files.length === 0) {
       setFileError("Please upload at least one 3D CAD file or reference diagram.");
+      setStep(1);
       return;
     }
 
@@ -110,13 +186,12 @@ export default function CustomPrintPage() {
         filename: f.name,
         fileSize: f.size,
         fileType: f.type,
-        estimatedVolumeCm3: Math.round(f.size / 65000),
+        estimatedVolumeCm3: cadSpecs?.volumeCm3 || Math.round(f.size / 65000),
       })),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
-    // Save in customer requests log in localStorage
     try {
       const existing = JSON.parse(localStorage.getItem("printxo_custom_requests") || "[]");
       localStorage.setItem("printxo_custom_requests", JSON.stringify([requestData, ...existing]));
@@ -124,13 +199,16 @@ export default function CustomPrintPage() {
       console.error(err);
     }
 
-    // Forward to Website & BOS backend API
     try {
-      await fetch("/api/custom-print", {
+      const res = await fetch("/api/custom-print", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestData),
       });
+      if (res.ok) {
+        const result = await res.json();
+        if (result.quoteNumber) setQuoteNumber(result.quoteNumber);
+      }
     } catch (apiErr) {
       console.warn("Backend custom print sync:", apiErr);
     }
@@ -141,366 +219,558 @@ export default function CustomPrintPage() {
 
   if (successRequestId) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-6">
-        <div className="w-16 h-16 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-950/50">
-          <CheckCircle2 className="w-8 h-8" />
-        </div>
-        <h1 className="text-3xl font-black text-white">3D Request Dispatched!</h1>
-        <p className="text-sm text-zinc-400 max-w-md mx-auto">
-          Our senior slicing engineers have received your files for request{" "}
-          <strong className="text-red-400 font-mono">#{successRequestId}</strong>. We are running mesh analysis and preparing your quote within 2 hours.
-        </p>
+      <div className="max-w-xl mx-auto px-4 py-14 space-y-6">
+        <div className="app-card p-7 sm:p-9 text-center space-y-5">
+          <div className="w-16 h-16 rounded-full bg-[var(--accent)] text-white flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink)]">
+              Request sent to studio
+            </h1>
+            <p className="text-sm text-[var(--ink-muted)] max-w-md mx-auto">
+              Our engineers have received{" "}
+              <strong className="text-[var(--ink)] font-mono">
+                {quoteNumber || `#${successRequestId}`}
+              </strong>
+              . Your quote is being prepared in our BOS.
+            </p>
+          </div>
 
-        <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 text-left text-xs space-y-3 max-w-md mx-auto">
-          <div className="flex justify-between">
-            <span className="text-zinc-500">Project:</span>
-            <strong className="text-white">{projectTitle}</strong>
+          <div className="p-4 rounded-[18px] bg-[var(--bg-canvas)] text-left text-xs space-y-2.5">
+            <div className="flex justify-between">
+              <span className="text-[var(--ink-muted)]">Project</span>
+              <strong className="text-[var(--ink)]">{projectTitle}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--ink-muted)]">Material</span>
+              <strong className="text-[var(--ink)]">{preferredMaterial}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--ink-muted)]">Quantity</span>
+              <strong className="text-[var(--ink)]">{quantity} units</strong>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-[var(--ink-muted)]">Status</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-white font-semibold">
+                Submitted
+              </span>
+            </div>
           </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-500">Material:</span>
-            <strong className="text-zinc-200">{preferredMaterial}</strong>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-500">Quantity:</span>
-            <strong className="text-zinc-200">{quantity} units</strong>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-zinc-500">Status:</span>
-            <span className="px-2 py-0.5 rounded bg-red-950 text-red-400 font-bold text-[10px]">
-              SUBMITTED • UNDER REVIEW
-            </span>
-          </div>
-        </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-          <Link
-            href="/account/custom-prints"
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase glow-crimson"
-          >
-            Track in Custom Hub
-          </Link>
-          <Link
-            href="/"
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs border border-zinc-800"
-          >
-            Return to Home
-          </Link>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link
+              href="/account?tab=quotes"
+              className="flex-1 min-h-[48px] px-5 rounded-full app-pill-accent text-sm font-semibold flex items-center justify-center"
+            >
+              Track in account
+            </Link>
+            <Link
+              href="/"
+              className="flex-1 min-h-[48px] px-5 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-sm font-semibold flex items-center justify-center"
+            >
+              Back to home
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
+  const steps = [
+    { id: 1 as const, label: "1. Upload" },
+    { id: 2 as const, label: "2. Options" },
+    { id: 3 as const, label: "3. Quote" },
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      {/* Header */}
-      <div>
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-red-500 uppercase tracking-wider mb-2">
-          <span>On-Demand Rapid Manufacturing</span>
-          <span>•</span>
-          <span>Additive Slicing Engine</span>
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      {/* Header + Progress Pill Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[var(--ink-muted)]">On-demand manufacturing</p>
+          <h1 className="text-2xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
+            Custom 3D print
+          </h1>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-          Request a Custom 3D Print
-        </h1>
-        <p className="text-sm text-zinc-400 mt-2 max-w-2xl">
-          Upload your 3D CAD files (STL, OBJ, 3MF, STEP). Our technical specialists inspect geometric tolerances, infill density, and calculate transparent manufacturing quotes.
-        </p>
+
+        {/* Progress State */}
+        <div
+          role="tablist"
+          aria-label="Custom print steps"
+          className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] self-start"
+        >
+          {steps.map((s) => {
+            const active = step === s.id;
+            const done = step > s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => goToStep(s.id)}
+                className={`min-h-[40px] px-4 rounded-full text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-[var(--accent)] text-white"
+                    : done
+                    ? "bg-[var(--ink)] text-[var(--bg-surface)]"
+                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
+      {stepError && (
+        <div className="p-3.5 rounded-[14px] bg-[#FDECEC] text-[#B42318] text-xs font-medium flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{stepError}</span>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-          {/* Left: 3D Uploader & Interactive Preview */}
-          <div className="lg:col-span-6 space-y-6">
-            {/* File Dropzone */}
-            <div className="p-8 rounded-2xl bg-zinc-900/40 border-2 border-dashed border-zinc-800 hover:border-red-500/50 transition-colors text-center relative group">
-              <input
-                type="file"
-                multiple
-                accept=".stl,.obj,.3mf,.step,.stp,.pdf,.png,.jpg"
-                onChange={handleFileDrop}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
-              />
-              <div className="w-14 h-14 rounded-2xl bg-red-950/40 border border-red-500/30 flex items-center justify-center text-red-500 mx-auto mb-4 group-hover:scale-110 transition-transform">
-                <UploadCloud className="w-7 h-7" />
-              </div>
-              <h3 className="text-sm font-bold text-white mb-1">
-                Drop your 3D CAD models here or browse
-              </h3>
-              <p className="text-xs text-zinc-500 max-w-xs mx-auto mb-3">
-                Supports STL, OBJ, 3MF, STEP and reference PDFs up to 50MB.
-              </p>
-              <span className="inline-block px-3 py-1 rounded-md bg-zinc-800 text-[11px] font-semibold text-zinc-300">
-                Watertight Mesh Checked
-              </span>
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column on Desktop, Second on Mobile Step 1 so Upload Dropzone appears first */}
+          <div
+            className={`order-2 lg:order-1 lg:col-span-5 space-y-4 lg:sticky lg:top-24 ${
+              step === 1 ? "block" : "hidden lg:block"
+            }`}
+          >
+            <ModelViewer
+              file={
+                rawFiles.find((f) => f.name.toLowerCase().endsWith(".stl")) ||
+                rawFiles[0] ||
+                null
+              }
+              title={files[0]?.name || "3D mesh preview"}
+              onModelLoaded={(specs) => setCadSpecs(specs)}
+            />
 
-            {fileError && (
-              <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/50 text-red-400 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{fileError}</span>
-              </div>
-            )}
-
-            {/* Uploaded Files List */}
-            {files.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  Uploaded CAD Assets ({files.length})
+            {cadSpecs && (
+              <div className="app-card p-4 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="p-2.5 rounded-[14px] bg-[var(--bg-canvas)]">
+                  <span className="text-[var(--ink-muted)] block text-[11px]">Size</span>
+                  <strong className="text-[var(--ink)]">
+                    {cadSpecs.x}×{cadSpecs.y}×{cadSpecs.z}mm
+                  </strong>
                 </div>
-                <div className="space-y-2">
-                  {files.map((file, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 flex items-center justify-between text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Box className="w-4 h-4 text-red-500 shrink-0" />
-                        <span className="font-semibold text-white truncate">{file.name}</span>
-                        <span className="text-zinc-500 text-[11px]">
-                          ({(file.size / 1024).toFixed(0)} KB)
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeFile(idx)}
-                        className="text-zinc-500 hover:text-red-400 transition-colors p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                <div className="p-2.5 rounded-[14px] bg-[var(--bg-canvas)]">
+                  <span className="text-[var(--ink-muted)] block text-[11px]">Est. volume</span>
+                  <strong className="text-[var(--ink)]">{cadSpecs.volumeCm3} cm³</strong>
+                </div>
+                <div className="p-2.5 rounded-[14px] bg-[var(--bg-canvas)]">
+                  <span className="text-[var(--ink-muted)] block text-[11px]">Polygons</span>
+                  <strong className="text-[var(--ink)]">
+                    {cadSpecs.triangles.toLocaleString()}
+                  </strong>
                 </div>
               </div>
             )}
-
-            {/* Interactive 3D Model Preview */}
-            <div className="space-y-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center justify-between">
-                <span>Live 3D CAD Preview</span>
-                <span className="text-[11px] text-zinc-500">WebGL Real-Time Slicing Simulation</span>
-              </div>
-              <ModelViewer
-                file={rawFiles.find((f) => f.name.toLowerCase().endsWith(".stl")) || rawFiles[0] || null}
-                title={files[0]?.name || "3D Interactive Simulation"}
-              />
-            </div>
           </div>
 
-          {/* Right: Technical Requirements & Contact */}
-          <div className="lg:col-span-6 space-y-6">
-            {/* Project Details */}
-            <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-300">
-                1. Project Specifications
-              </h3>
-
-              <div className="space-y-3">
+          {/* Right Column: Active Step Flow */}
+          <div className="order-1 lg:order-2 lg:col-span-7 space-y-5">
+            {/* STEP 1: UPLOAD */}
+            {step === 1 && (
+              <div className="app-card p-5 sm:p-7 space-y-5">
                 <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                    Project Title *
-                  </label>
+                  <h2 className="text-lg font-bold text-[var(--ink)]">Upload 3D CAD files</h2>
+                  <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                    Supports STL, OBJ, 3MF, STEP, and reference PDF/image files up to 50MB.
+                  </p>
+                </div>
+
+                <div className="relative rounded-[20px] border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--bg-canvas)] p-8 text-center transition-colors">
                   <input
-                    type="text"
-                    required
-                    value={projectTitle}
-                    onChange={(e) => setProjectTitle(e.target.value)}
-                    placeholder="e.g. Drone Motor Mount or Custom Lamp Housing"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                    type="file"
+                    multiple
+                    accept=".stl,.obj,.3mf,.step,.stp,.pdf,.png,.jpg"
+                    onChange={handleFileDrop}
+                    aria-label="Upload 3D CAD files"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                    Detailed Requirements & Slicing Notes *
-                  </label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Provide any critical tolerances (e.g. 0.15mm hole fit), mechanical stresses, or cosmetic requirements."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                      Intended Use
-                    </label>
-                    <select
-                      value={intendedUse}
-                      onChange={(e) => setIntendedUse(e.target.value)}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500"
-                    >
-                      <option value="Mechanical / Functional Prototype">Mechanical / Functional Prototype</option>
-                      <option value="Display / Aesthetics">Display / Aesthetics</option>
-                      <option value="Tabletop Gaming / Miniature">Tabletop Gaming / Miniature</option>
-                      <option value="Outdoor / High-Temperature Fixture">Outdoor / High-Temperature Fixture</option>
-                      <option value="End-Use Consumer Product">End-Use Consumer Product</option>
-                    </select>
+                  <div className="w-14 h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center mx-auto mb-3">
+                    <UploadCloud className="w-6 h-6" />
                   </div>
+                  <p className="text-sm font-semibold text-[var(--ink)]">
+                    Tap to choose or drop files here
+                  </p>
+                  <p className="text-xs text-[var(--ink-muted)] mt-1">
+                    Confidential NDA-grade handling
+                  </p>
+                </div>
 
-                  <div>
-                    <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                      Quantity Required
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={500}
-                      value={quantity}
-                      onChange={(e) => setQuantity(Number(e.target.value))}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500"
-                    />
+                {fileError && (
+                  <div className="p-3.5 rounded-[14px] bg-[#FDECEC] text-[#B42318] text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{fileError}</span>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Material & Finish Selection */}
-            <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-300">
-                2. Material & Surface Finishing
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                    Preferred Material
-                  </label>
-                  <select
-                    value={preferredMaterial}
-                    onChange={(e) => setPreferredMaterial(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500"
-                  >
-                    <option value="PLA+ High Precision">PLA+ High Precision (Aesthetic/Stiff)</option>
-                    <option value="PETG Industrial Pro">PETG Industrial Pro (High Impact/75°C)</option>
-                    <option value="Carbon Fiber PLA">Carbon Fiber PLA (Max Rigidity/Matte)</option>
-                    <option value="8K Monochrome Resin">8K Monochrome Resin (Microscopic 0.025mm)</option>
-                    <option value="ABS Tough">ABS Tough (Vapor Smoothable/Acetone)</option>
-                    <option value="Flexible TPU 95A">Flexible TPU 95A (Rubber-like)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                    Preferred Color
-                  </label>
-                  <input
-                    type="text"
-                    value={preferredColor}
-                    onChange={(e) => setPreferredColor(e.target.value)}
-                    placeholder="Matte Black, Vivid Red, Silver, White..."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                    Surface Finish
-                  </label>
-                  <select
-                    value={finish}
-                    onChange={(e) => setFinish(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500"
-                  >
-                    <option value="Standard Cleaned (0.16mm)">Standard Cleaned (0.16mm)</option>
-                    <option value="Ultra Detail (0.08mm Layer)">Ultra Detail (0.08mm Layer)</option>
-                    <option value="Sanded & Primed">Sanded & Primed (Ready to Paint)</option>
-                    <option value="Vapor Polished Smooth">Vapor Polished Smooth</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">
-                    Target Budget in INR (Optional)
-                  </label>
-                  <input
-                    type="number"
-                    value={targetBudget}
-                    onChange={(e) => setTargetBudget(e.target.value)}
-                    placeholder="e.g. ₹2,500"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Contact & Destination */}
-            <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-300">
-                3. Contact & Delivery Location
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">Your Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="Vikram Sharma"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">Email Address *</label>
-                  <input
-                    type="email"
-                    required
-                    value={guestEmail}
-                    onChange={(e) => setGuestEmail(e.target.value)}
-                    placeholder="vikram@example.com"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">Phone Number *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={guestPhone}
-                    onChange={(e) => setGuestPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-zinc-400 block mb-1">City / Pincode *</label>
-                  <input
-                    type="text"
-                    required
-                    value={shippingAddress}
-                    onChange={(e) => setShippingAddress(e.target.value)}
-                    placeholder="Bengaluru - 560038"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Submission CTA */}
-            <div className="space-y-3 pt-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-4 px-6 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-zinc-800 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 glow-crimson transition-all"
-              >
-                {isSubmitting ? (
-                  <span>Analyzing CAD Files...</span>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>Submit 3D Files For Quote</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
                 )}
-              </button>
-              <div className="flex items-center justify-center gap-2 text-[11px] text-zinc-500">
-                <ShieldCheck className="w-3.5 h-3.5 text-red-500" />
-                <span>NDA & Confidential CAD File Protection Guaranteed</span>
+
+                {files.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[var(--ink)]">
+                      Uploaded files ({files.length})
+                    </p>
+                    {files.map((file, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-[14px] bg-[var(--bg-canvas)] flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Box className="w-4 h-4 text-[var(--ink)] shrink-0" />
+                          <span className="font-semibold text-[var(--ink)] truncate">
+                            {file.name}
+                          </span>
+                          <span className="text-[var(--ink-muted)] shrink-0">
+                            ({(file.size / 1024).toFixed(0)} KB)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(idx)}
+                          aria-label={`Remove ${file.name}`}
+                          className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[#B42318]"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* STEP 2: OPTIONS & MATERIAL CARDS */}
+            {step === 2 && (
+              <div className="space-y-5">
+                {/* Material Cards */}
+                <div className="app-card p-5 sm:p-7 space-y-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-[var(--ink)]">Choose material</h2>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      Select the polymer or resin suited to your application.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {MATERIAL_OPTIONS.map((mat) => {
+                      const selected = preferredMaterial === mat.value;
+                      return (
+                        <button
+                          key={mat.value}
+                          type="button"
+                          onClick={() => setPreferredMaterial(mat.value)}
+                          className={`text-left p-4 rounded-[20px] border-2 transition-all space-y-1.5 ${
+                            selected
+                              ? "border-[var(--accent)] bg-[var(--bg-surface)] shadow-sm"
+                              : `border-transparent ${mat.tile} opacity-90 hover:opacity-100`
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-[var(--ink)]">
+                              {mat.title}
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                selected
+                                  ? "bg-[var(--accent)] text-white"
+                                  : "bg-[var(--bg-surface)] text-[var(--ink)]"
+                              }`}
+                            >
+                              {mat.tag}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--ink-muted)]">{mat.note}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Project Specs */}
+                <div className="app-card p-5 sm:p-7 space-y-4">
+                  <h2 className="text-lg font-bold text-[var(--ink)]">Print specifications</h2>
+
+                  <div className="space-y-3.5 text-sm">
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        Project title *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={projectTitle}
+                        onChange={(e) => setProjectTitle(e.target.value)}
+                        placeholder="e.g. Drone motor mount or enclosure"
+                        className="app-input w-full h-11 px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        Requirements &amp; tolerance notes *
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="Describe critical fit tolerances, infill strength, or cosmetic needs."
+                        className="app-input w-full p-3.5 text-sm resize-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                          Intended use
+                        </label>
+                        <select
+                          value={intendedUse}
+                          onChange={(e) => setIntendedUse(e.target.value)}
+                          className="app-input w-full h-11 px-3.5 text-sm"
+                        >
+                          <option value="Mechanical / Functional Prototype">
+                            Mechanical / functional prototype
+                          </option>
+                          <option value="Display / Aesthetics">Display / aesthetics</option>
+                          <option value="Tabletop Gaming / Miniature">
+                            Tabletop gaming / miniature
+                          </option>
+                          <option value="Outdoor / High-Temperature Fixture">
+                            Outdoor / high-temp fixture
+                          </option>
+                          <option value="End-Use Consumer Product">
+                            End-use consumer product
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                          Quantity
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={500}
+                          value={quantity}
+                          onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+                          className="app-input w-full h-11 px-3.5 text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                          Preferred color
+                        </label>
+                        <input
+                          type="text"
+                          value={preferredColor}
+                          onChange={(e) => setPreferredColor(e.target.value)}
+                          placeholder="Matte Black, White, Red..."
+                          className="app-input w-full h-11 px-3.5 text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                          Surface finish
+                        </label>
+                        <select
+                          value={finish}
+                          onChange={(e) => setFinish(e.target.value)}
+                          className="app-input w-full h-11 px-3.5 text-sm"
+                        >
+                          <option value="Standard Cleaned (0.16mm)">
+                            Standard cleaned (0.16mm)
+                          </option>
+                          <option value="Ultra Detail (0.08mm Layer)">
+                            Ultra detail (0.08mm layer)
+                          </option>
+                          <option value="Sanded & Primed">
+                            Sanded &amp; primed
+                          </option>
+                          <option value="Vapor Polished Smooth">
+                            Vapor polished smooth
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        Target budget in INR (optional)
+                      </label>
+                      <input
+                        type="number"
+                        value={targetBudget}
+                        onChange={(e) => setTargetBudget(e.target.value)}
+                        placeholder="e.g. 2500"
+                        className="app-input w-full h-11 px-3.5 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 3: QUOTE & CONTACT */}
+            {step === 3 && (
+              <div className="space-y-5">
+                <div className="app-card p-5 sm:p-7 space-y-4">
+                  <h2 className="text-lg font-bold text-[var(--ink)]">
+                    Contact &amp; delivery location
+                  </h2>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        Your name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        placeholder="Vikram Sharma"
+                        className="app-input w-full h-11 px-3.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        Email address *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={guestEmail}
+                        onChange={(e) => setGuestEmail(e.target.value)}
+                        placeholder="vikram@example.com"
+                        className="app-input w-full h-11 px-3.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        Phone number *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={guestPhone}
+                        onChange={(e) => setGuestPhone(e.target.value)}
+                        placeholder="+91 98765 43210"
+                        className="app-input w-full h-11 px-3.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                        City / pincode *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingAddress}
+                        onChange={(e) => setShippingAddress(e.target.value)}
+                        placeholder="Bengaluru - 560038"
+                        className="app-input w-full h-11 px-3.5 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Request Summary Card */}
+                <div className="app-card p-5 sm:p-6 space-y-3 text-xs">
+                  <h3 className="text-sm font-bold text-[var(--ink)]">Request summary</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ink-muted)]">Project</span>
+                      <strong className="text-[var(--ink)]">{projectTitle}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ink-muted)]">Files</span>
+                      <strong className="text-[var(--ink)]">
+                        {files.length} {files.length === 1 ? "file" : "files"}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ink-muted)]">Material &amp; finish</span>
+                      <strong className="text-[var(--ink)]">
+                        {preferredMaterial} • {finish}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--ink-muted)]">Quantity &amp; color</span>
+                      <strong className="text-[var(--ink)]">
+                        {quantity} × {preferredColor}
+                      </strong>
+                    </div>
+                    {targetBudget && (
+                      <div className="flex justify-between">
+                        <span className="text-[var(--ink-muted)]">Target budget</span>
+                        <strong className="text-[var(--ink)]">
+                          ₹{Number(targetBudget).toLocaleString("en-IN")}
+                        </strong>
+                      </div>
+                    )}
+                  </div>
+                  <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2 text-[var(--ink-muted)]">
+                    <ShieldCheck className="w-4 h-4 text-[var(--ink)] shrink-0" />
+                    <span>Confidential CAD handling. Official quote sent from PrintX BOS.</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Sticky Action Bar */}
+            <div className="sticky bottom-[88px] lg:bottom-4 z-20 app-card p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs min-w-0">
+                <span className="text-[var(--ink-muted)] block">
+                  {cadSpecs
+                    ? `${cadSpecs.x}×${cadSpecs.y}×${cadSpecs.z}mm • ${cadSpecs.volumeCm3} cm³`
+                    : `${files.length} CAD ${files.length === 1 ? "file" : "files"} selected`}
+                </span>
+                <strong className="text-[var(--ink)] truncate block">
+                  {preferredMaterial} • {quantity} {quantity === 1 ? "unit" : "units"}
+                </strong>
+              </div>
+
+              <div className="flex items-center gap-2 ml-auto">
+                {step > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep((step - 1) as 1 | 2)}
+                    className="min-h-[44px] px-4 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back</span>
+                  </button>
+                )}
+
+                {step < 3 ? (
+                  <button
+                    type="button"
+                    onClick={() => goToStep((step + 1) as 2 | 3)}
+                    className="min-h-[44px] px-5 rounded-full app-pill-accent text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
+                  >
+                    <span>Continue</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="min-h-[44px] px-5 rounded-full app-pill-accent disabled:opacity-50 text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>{isSubmitting ? "Sending..." : "Submit for quote"}</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Star, MessageSquare, Check, ShieldCheck, ThumbsUp, Send } from "lucide-react";
+import { Star, MessageSquare, Check, ShieldCheck, Send } from "lucide-react";
 
 interface Review {
   id: string;
@@ -23,7 +23,6 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
   const [reviewsCount, setReviewsCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Form states
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [reviewerName, setReviewerName] = useState("");
@@ -91,56 +90,44 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
   };
 
   return (
-    <div className="pt-12 border-t border-zinc-800 space-y-8">
-      {/* Header & Metrics */}
+    <section className="pt-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-red-500 uppercase tracking-wider mb-1">
-            <span>Customer R&D Feedback</span>
-            <span>•</span>
-            <span>Verified 3D Prints</span>
-          </div>
-          <h2 className="text-2xl font-black text-white tracking-tight">
-            Customer Ratings & Reviews
+          <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">
+            Ratings &amp; reviews
           </h2>
-          <p className="text-xs text-zinc-400 mt-1">
-            Real customer feedback for manufacturing tolerances, quality, and durability.
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+            Verified customer feedback on surface finish, accuracy, and strength.
           </p>
         </div>
 
-        {/* Rating summary pill */}
-        <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-zinc-900 border border-zinc-800 self-start sm:self-auto">
-          <div className="flex items-center gap-1 text-amber-400">
-            <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
-            <span className="text-lg font-black text-white">{averageRating.toFixed(1)}</span>
+        <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] self-start sm:self-auto">
+          <div className="flex items-center gap-1.5">
+            <Star className="w-4 h-4 fill-[var(--accent)] text-[var(--accent)]" />
+            <span className="text-sm font-bold text-[var(--ink)]">{averageRating.toFixed(1)}</span>
           </div>
-          <div className="h-6 w-px bg-zinc-800" />
-          <span className="text-xs text-zinc-400">
-            Based on <strong className="text-zinc-200">{reviewsCount}</strong> {reviewsCount === 1 ? "review" : "reviews"}
+          <span className="h-4 w-px bg-[var(--border-subtle)]" />
+          <span className="text-xs text-[var(--ink-muted)]">
+            {reviewsCount} {reviewsCount === 1 ? "review" : "reviews"}
           </span>
         </div>
       </div>
 
-      {/* Grid: Form on Left, Reviews List on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Review Form (5 cols) */}
-        <div className="lg:col-span-5 p-6 rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-5 app-card p-6 space-y-4">
           <div>
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-              Rate This Product
-            </h3>
-            <p className="text-[11px] text-zinc-400 mt-0.5">
-              Share your feedback to help our R&D and print lab optimize finish quality.
+            <h3 className="text-sm font-bold text-[var(--ink)]">Write a review</h3>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+              Share how your print arrived and performed.
             </p>
           </div>
 
-          <form onSubmit={handleSubmitReview} className="space-y-4 text-xs">
-            {/* Star Selector */}
+          <form onSubmit={handleSubmitReview} className="space-y-4 text-sm">
             <div>
-              <label className="font-semibold text-zinc-300 block mb-1.5">
-                Your Rating (1 to 5 Stars) *
+              <label className="text-xs font-semibold text-[var(--ink)] block mb-1.5">
+                Your rating
               </label>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
@@ -148,142 +135,116 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
                     onClick={() => setRating(star)}
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(0)}
-                    className="p-1 text-zinc-600 hover:text-amber-400 transition-colors focus:outline-none"
-                    aria-label={`${star} Stars`}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-[var(--bg-canvas)] transition-colors"
+                    aria-label={`${star} stars`}
                   >
                     <Star
-                      className={`w-6 h-6 ${
+                      className={`w-5 h-5 ${
                         (hoverRating || rating) >= star
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-zinc-700"
+                          ? "fill-[var(--accent)] text-[var(--accent)]"
+                          : "text-[var(--border-strong)]"
                       }`}
                     />
                   </button>
                 ))}
-                <span className="text-xs font-bold text-amber-400 ml-2">
-                  {rating === 5
-                    ? "5.0 - Flawless Quality"
-                    : rating === 4
-                    ? "4.0 - Very Good"
-                    : rating === 3
-                    ? "3.0 - Decent"
-                    : rating === 2
-                    ? "2.0 - Needs Improvement"
-                    : "1.0 - Poor"}
-                </span>
               </div>
             </div>
 
-            {/* Reviewer Name */}
             <div>
-              <label className="font-semibold text-zinc-300 block mb-1">
-                Your Name / Organization *
+              <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                Your name *
               </label>
               <input
                 type="text"
                 required
                 value={reviewerName}
                 onChange={(e) => setReviewerName(e.target.value)}
-                placeholder="e.g. Vikram Sharma (Maker/Engineer)"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                placeholder="e.g. Vikram Sharma"
+                className="app-input w-full h-11 px-3.5 text-sm"
               />
             </div>
 
-            {/* Quality Focus Tag */}
             <div>
-              <label className="font-semibold text-zinc-300 block mb-1">
-                Primary Quality Focus (R&D Category)
+              <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                Quality focus
               </label>
               <select
                 value={feedbackType}
                 onChange={(e) => setFeedbackType(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                className="app-input w-full h-11 px-3.5 text-sm"
               >
-                <option value="GENERAL">General Aesthetics & Experience</option>
-                <option value="DIMENSIONAL_ACCURACY">Dimensional Accuracy & Fit</option>
-                <option value="SURFACE_FINISH">Surface Finish & Layer Quality</option>
-                <option value="MECHANICAL_STRENGTH">Mechanical Strength & Infill</option>
+                <option value="GENERAL">General experience</option>
+                <option value="DIMENSIONAL_ACCURACY">Dimensional accuracy &amp; fit</option>
+                <option value="SURFACE_FINISH">Surface finish &amp; layers</option>
+                <option value="MECHANICAL_STRENGTH">Mechanical strength</option>
               </select>
             </div>
 
-            {/* Review Comment */}
             <div>
-              <label className="font-semibold text-zinc-300 block mb-1">
-                Review & Engineering Feedback *
+              <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                Review *
               </label>
               <textarea
                 required
                 rows={3}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Describe the print finish, wall rigidity, layer adhesion, and packaging..."
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500 resize-none"
+                placeholder="Describe print finish, strength, and packaging..."
+                className="app-input w-full p-3.5 text-sm resize-none"
               />
             </div>
 
-            {errorMsg && (
-              <p className="text-red-400 text-xs font-semibold">{errorMsg}</p>
-            )}
+            {errorMsg && <p className="text-[var(--accent)] text-xs font-medium">{errorMsg}</p>}
 
             {submitSuccess && (
-              <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-[14px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
                 <Check className="w-4 h-4 shrink-0" />
-                <span>Thank you! Your rating has been recorded and synced to R&D.</span>
+                <span>Thank you! Your review has been published.</span>
               </div>
             )}
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-red-950/40"
+              className="w-full min-h-[48px] rounded-full app-pill-accent disabled:opacity-50 font-semibold text-sm flex items-center justify-center gap-2"
             >
-              {submitting ? (
-                <span>Submitting Feedback...</span>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Submit Rating & Review</span>
-                </>
-              )}
+              <Send className="w-4 h-4" />
+              <span>{submitting ? "Submitting..." : "Submit review"}</span>
             </button>
           </form>
         </div>
 
-        {/* Reviews List (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7 space-y-3">
           {loading ? (
-            <div className="p-8 text-center text-zinc-500 text-xs">
-              Loading verified reviews...
+            <div className="app-card p-8 text-center text-xs text-[var(--ink-muted)]">
+              Loading reviews...
             </div>
           ) : reviews.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl bg-zinc-900/20 border border-zinc-800/60 space-y-3">
-              <MessageSquare className="w-8 h-8 text-zinc-600 mx-auto" />
-              <h4 className="text-sm font-bold text-white">No Customer Reviews Yet</h4>
-              <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-                Be the first to rate "{productName}" and help our additive lab perfect its production!
+            <div className="app-card p-10 text-center space-y-2">
+              <MessageSquare className="w-7 h-7 text-[var(--ink-muted)] mx-auto" />
+              <h4 className="text-sm font-bold text-[var(--ink)]">No reviews yet</h4>
+              <p className="text-xs text-[var(--ink-muted)] max-w-xs mx-auto">
+                Be the first to review {productName}.
               </p>
             </div>
           ) : (
             reviews.map((rev) => (
-              <div
-                key={rev.id}
-                className="p-5 rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-3 hover:border-zinc-700 transition-colors"
-              >
+              <div key={rev.id} className="app-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center font-bold text-xs text-zinc-300">
+                    <div className="w-9 h-9 rounded-full bg-[var(--bg-canvas)] flex items-center justify-center font-bold text-xs text-[var(--ink)]">
                       {rev.reviewerName.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs text-white">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-sm text-[var(--ink)]">
                           {rev.reviewerName}
                         </span>
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-950 text-emerald-400 border border-emerald-800/40">
-                          <ShieldCheck className="w-2.5 h-2.5" /> Verified Buyer
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                          <ShieldCheck className="w-3 h-3" /> Verified
                         </span>
                       </div>
-                      <span className="text-[10px] text-zinc-500">
+                      <span className="text-[11px] text-[var(--ink-muted)]">
                         {new Date(rev.createdAt).toLocaleDateString("en-IN", {
                           day: "numeric",
                           month: "short",
@@ -293,14 +254,14 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-0.5 text-amber-400">
+                  <div className="flex items-center gap-0.5">
                     {[...Array(5)].map((_, i) => (
                       <Star
                         key={i}
                         className={`w-3.5 h-3.5 ${
                           i < rev.rating
-                            ? "fill-amber-400 text-amber-400"
-                            : "text-zinc-700"
+                            ? "fill-[var(--accent)] text-[var(--accent)]"
+                            : "text-[var(--border-strong)]"
                         }`}
                       />
                     ))}
@@ -308,19 +269,17 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
                 </div>
 
                 {rev.feedbackType && rev.feedbackType !== "GENERAL" && (
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-red-950/60 text-red-400 border border-red-800/30">
-                    R&D Focus: {rev.feedbackType.replace(/_/g, " ")}
+                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--bg-canvas)] text-[var(--ink-muted)]">
+                    {rev.feedbackType.replace(/_/g, " ").toLowerCase()}
                   </span>
                 )}
 
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  "{rev.comment}"
-                </p>
+                <p className="text-sm text-[var(--ink)] leading-relaxed">{rev.comment}</p>
               </div>
             ))
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

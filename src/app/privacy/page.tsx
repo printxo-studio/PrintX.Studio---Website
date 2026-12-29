@@ -7,22 +7,27 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-16 space-y-8 text-zinc-300">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
       <div>
-        <h1 className="text-3xl font-black text-white">Privacy Policy</h1>
-        <p className="text-xs text-zinc-500 mt-1">Last updated: September 2026</p>
+        <p className="text-xs font-medium text-[var(--ink-muted)]">Legal</p>
+        <h1 className="text-2xl sm:text-4xl font-bold text-[var(--ink)]">Privacy policy</h1>
+        <p className="text-xs text-[var(--ink-muted)] mt-1">Last updated: September 2026</p>
       </div>
 
-      <div className="space-y-6 text-sm leading-relaxed">
+      <div className="app-card p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-[var(--ink-muted)]">
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">CAD & Geometric File Confidentiality</h2>
+          <h2 className="text-base font-bold text-[var(--ink)]">
+            CAD &amp; geometric file confidentiality
+          </h2>
           <p>
             Your proprietary CAD files, 3D meshes, and technical specifications are handled with non-disclosure agreement (NDA) level confidentiality. We do not use client models for marketing without express written consent.
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">Payment & Billing Security</h2>
+        <section className="space-y-2 pt-4 border-t border-[var(--border-subtle)]">
+          <h2 className="text-base font-bold text-[var(--ink)]">
+            Payment &amp; billing security
+          </h2>
           <p>
             All payment card data is processed via Stripe using bank-level 256-bit encryption. PrintX Studio does not store raw credit/debit card numbers on its servers.
           </p>

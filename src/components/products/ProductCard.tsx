@@ -3,15 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import {
-  Heart,
-  ShoppingBag,
-  Check,
-  Star,
-  Zap,
-  Layers,
-  ArrowUpRight,
-} from "lucide-react";
+import { Heart, ShoppingCart, Check } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 import { useCart, useWishlist } from "@/lib/store";
@@ -46,131 +38,90 @@ export default function ProductCard({ product }: ProductCardProps) {
   const wishlisted = isWishlisted(product.id);
 
   return (
-    <div className="group relative rounded-2xl bg-zinc-900/60 border border-zinc-800/90 hover:border-red-500/50 transition-all duration-300 flex flex-col justify-between overflow-hidden hover:shadow-xl hover:shadow-red-950/20">
-      {/* Top Image Container */}
-      <div className="relative aspect-square w-full overflow-hidden bg-zinc-950">
+    <article className="app-card p-3 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5">
+      <div className="relative aspect-square w-full rounded-[18px] overflow-hidden bg-[var(--bg-input)]">
         <Link href={`/products/${product.slug}`} className="block w-full h-full">
           <Image
-            src={product.images[0]?.url || "/logo-icon.svg"}
+            src={product.images[0]?.url || "/logo-icon.png"}
             alt={product.name}
             fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 20vw"
+            className="object-cover transition-transform duration-300 hover:scale-105"
           />
         </Link>
 
-        {/* Badges Top Left */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-          {product.isFeatured && (
-            <span className="px-2 py-0.5 rounded-md text-[10px] uppercase font-bold tracking-wider bg-red-600 text-white flex items-center gap-1 shadow-md">
-              <Zap className="w-2.5 h-2.5" /> Featured
-            </span>
-          )}
-          {discountPercent > 0 && (
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-zinc-900/90 text-red-400 border border-red-500/30 backdrop-blur-md">
-              -{discountPercent}% OFF
-            </span>
-          )}
-        </div>
+        {discountPercent > 0 && (
+          <span className="absolute top-2.5 left-2.5 z-10 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--accent)] text-white">
+            -{discountPercent}%
+          </span>
+        )}
 
-        {/* Wishlist Button Top Right */}
         <button
+          type="button"
           onClick={handleWishlist}
-          className={`absolute top-3 right-3 z-10 p-2 rounded-xl backdrop-blur-md transition-all ${
+          aria-label={wishlisted ? "Remove from saved items" : "Save item"}
+          className={`absolute top-1.5 right-1.5 z-10 w-11 h-11 rounded-full flex items-center justify-center transition-colors ${
             wishlisted
-              ? "bg-red-600 text-white"
-              : "bg-zinc-900/80 text-zinc-400 hover:text-white hover:bg-zinc-800"
+              ? "bg-[var(--accent)] text-white"
+              : "bg-[var(--bg-surface)]/90 text-[var(--ink)] hover:bg-[var(--bg-surface)]"
           }`}
-          aria-label="Save to wishlist"
         >
-          <Heart className={`w-4 h-4 ${wishlisted ? "fill-white" : ""}`} />
+          <Heart className={`w-4 h-4 ${wishlisted ? "fill-current" : ""}`} strokeWidth={1.75} />
         </button>
-
-        {/* Material overlay tag */}
-        <div className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded bg-zinc-950/80 backdrop-blur-md border border-zinc-800/80 text-[10px] text-zinc-300 flex items-center gap-1">
-          <Layers className="w-2.5 h-2.5 text-red-400" />
-          <span>{product.material}</span>
-        </div>
       </div>
 
-      {/* Card Body */}
-      <div className="p-4 flex-1 flex flex-col justify-between">
+      <div className="pt-3 px-1 flex-1 flex flex-col justify-between gap-3">
         <div>
-          {/* Rating */}
-          <div className="flex items-center gap-1 text-xs text-amber-400 mb-1.5">
-            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            <span className="font-semibold text-zinc-200">
-              {product.rating ?? 4.9}
-            </span>
-            <span className="text-zinc-500 text-[11px]">
-              ({product.reviewsCount ?? 20})
-            </span>
-          </div>
-
-          {/* Title */}
-          <Link href={`/products/${product.slug}`} className="block group-hover:text-red-400 transition-colors">
-            <h3 className="font-semibold text-sm text-white line-clamp-1">
+          <Link href={`/products/${product.slug}`} className="block">
+            <h3 className="text-sm font-semibold text-[var(--ink)] line-clamp-1 hover:underline">
               {product.name}
             </h3>
           </Link>
-
-          {/* Short Description */}
-          <p className="text-xs text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
-            {product.shortDescription}
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5 line-clamp-1">
+            {product.material}
           </p>
         </div>
 
-        {/* Price & Action */}
-        <div className="pt-4 mt-3 border-t border-zinc-800/80 flex items-center justify-between">
-          <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-base font-bold text-white">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-sm sm:text-base font-bold text-[var(--ink)]">
                 {formatCurrency(product.salePrice ?? product.price)}
               </span>
               {product.salePrice && (
-                <span className="text-xs text-zinc-500 line-through">
+                <span className="text-xs text-[var(--ink-muted)] line-through">
                   {formatCurrency(product.price)}
                 </span>
               )}
             </div>
-            <div className="text-[10px] text-emerald-400 font-medium">
-              {product.stockQuantity > 0 ? (
-                product.stockQuantity <= product.lowStockThreshold ? (
-                  <span className="text-amber-400">Only {product.stockQuantity} left</span>
-                ) : (
-                  "Ready to Ship"
-                )
-              ) : (
-                <span className="text-red-400">Backorder (Made to order)</span>
-              )}
-            </div>
+            <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 truncate">
+              {product.stockQuantity > 0
+                ? product.stockQuantity <= product.lowStockThreshold
+                  ? `Only ${product.stockQuantity} left`
+                  : "Ready to ship"
+                : "Made to order"}
+            </p>
           </div>
 
-          {/* Quick Add Button */}
           <button
+            type="button"
             onClick={handleQuickAdd}
             disabled={isAdded}
-            className={`p-2.5 rounded-xl font-semibold text-xs transition-all flex items-center gap-1.5 ${
+            aria-label={isAdded ? "Added to cart" : `Add ${product.name} to cart`}
+            className={`min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-colors shrink-0 ${
               isAdded
-                ? "bg-emerald-600 text-white"
-                : "bg-zinc-800 hover:bg-red-600 text-zinc-200 hover:text-white"
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--bg-canvas)] hover:bg-[var(--accent)] text-[var(--ink)] hover:text-white"
             }`}
-            title="Quick add to cart"
           >
             {isAdded ? (
-              <>
-                <Check className="w-4 h-4" />
-                <span className="hidden sm:inline">Added</span>
-              </>
+              <Check className="w-4 h-4" strokeWidth={2.25} />
             ) : (
-              <>
-                <ShoppingBag className="w-4 h-4" />
-                <span className="hidden sm:inline">Add</span>
-              </>
+              <ShoppingCart className="w-4 h-4" strokeWidth={1.75} />
             )}
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

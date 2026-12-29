@@ -7,29 +7,36 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-16 space-y-8 text-zinc-300">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
       <div>
-        <h1 className="text-3xl font-black text-white">Terms of Service</h1>
-        <p className="text-xs text-zinc-500 mt-1">Last revised: September 2026</p>
+        <p className="text-xs font-medium text-[var(--ink-muted)]">Legal</p>
+        <h1 className="text-2xl sm:text-4xl font-bold text-[var(--ink)]">Terms of service</h1>
+        <p className="text-xs text-[var(--ink-muted)] mt-1">Last revised: September 2026</p>
       </div>
 
-      <div className="space-y-6 text-sm leading-relaxed">
+      <div className="app-card p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-[var(--ink-muted)]">
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">1. Additive Manufacturing Tolerances</h2>
+          <h2 className="text-base font-bold text-[var(--ink)]">
+            1. Additive manufacturing tolerances
+          </h2>
           <p>
             PrintX Studio operates precision FDM and SLA/Resin printers. Standard manufacturing tolerances are ±0.15mm for engineering filaments and ±0.05mm for 8K resin. For interference fit or snap-together assemblies, we advise referencing our published design tolerance guidelines.
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">2. Intellectual Property & CAD Files</h2>
+        <section className="space-y-2 pt-4 border-t border-[var(--border-subtle)]">
+          <h2 className="text-base font-bold text-[var(--ink)]">
+            2. Intellectual property &amp; CAD files
+          </h2>
           <p>
             Customers retain 100% full ownership and intellectual property rights to CAD files (STL, OBJ, 3MF, STEP) submitted to our custom printing portal. Files are stored within encrypted partitions solely for manufacturing and quality assurance, and are never shared or sold.
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">3. Custom Print Approvals & Cancellations</h2>
+        <section className="space-y-2 pt-4 border-t border-[var(--border-subtle)]">
+          <h2 className="text-base font-bold text-[var(--ink)]">
+            3. Custom print approvals &amp; cancellations
+          </h2>
           <p>
             Once a custom print quote is approved and sent to our slicing queue, print jobs enter machine setup immediately. Cancellations are accommodated prior to filament extrusion or resin vat exposure.
           </p>

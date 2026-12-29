@@ -1,205 +1,118 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
-import {
-  Layers,
-  ShieldCheck,
-  Zap,
-  RotateCcw,
-  Mail,
-  Phone,
-  MapPin,
-  HeartHandshake,
-} from "lucide-react";
+import { Mail, Phone, MapPin } from "lucide-react";
+import BrandLogo from "./BrandLogo";
 
 export default function Footer() {
   return (
-    <footer className="bg-zinc-950 border-t border-zinc-800/80 pt-16 pb-12 text-zinc-400">
-      {/* Studio Value Props Grid */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-16 pb-12 border-b border-zinc-900">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/20 text-red-500 shrink-0">
-              <Layers className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-white font-semibold text-sm">Industrial Grade Tolerances</h4>
-              <p className="text-xs text-zinc-400 mt-1">
-                Precision additive printing calibrated down to 0.08mm layer heights for crisp mechanical fits.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/20 text-red-500 shrink-0">
-              <Zap className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-white font-semibold text-sm">Rapid Turnaround</h4>
-              <p className="text-xs text-zinc-400 mt-1">
-                Standard in-stock orders ship in 24 hours. Custom print quotes dispatched within 2 hours.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/20 text-red-500 shrink-0">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-white font-semibold text-sm">Quality Guaranteed</h4>
-              <p className="text-xs text-zinc-400 mt-1">
-                Every print undergoes an optical dimensional check and surface cleanup before packaging.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/20 text-red-500 shrink-0">
-              <HeartHandshake className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-white font-semibold text-sm">Custom Engineering Support</h4>
-              <p className="text-xs text-zinc-400 mt-1">
-                Direct CAD & slicing advisory for prototypes, functional parts, and production batches.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Footer Links */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 mb-12">
-          {/* Brand Col */}
-          <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="inline-block">
-              <div className="relative w-48 h-12">
-                <Image
-                  src="/logo.png"
-                  alt="PrintX Studio"
-                  fill
-                  className="object-contain"
-                />
-              </div>
+    <footer className="lg:pl-[96px] pb-28 lg:pb-12 pt-8 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-muted)] transition-colors duration-300">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        <div className="app-card p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="space-y-3">
+            <Link href="/" className="inline-flex items-center min-h-[44px]">
+              <BrandLogo />
             </Link>
-            <p className="text-sm text-zinc-400 max-w-sm leading-relaxed">
-              PrintX Studio is a premier additive manufacturing studio delivering bespoke 3D-printed creations, functional engineering components, and rapid on-demand prototyping.
+            <p className="text-xs leading-relaxed text-[var(--ink-muted)] max-w-xs">
+              Bespoke 3D printed products, functional engineering components, and rapid on-demand additive manufacturing.
             </p>
-            <div className="space-y-2 text-xs text-zinc-400 pt-2">
+            <div className="space-y-1.5 text-xs pt-1">
               <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-red-500 shrink-0" />
-                <span>PrintX Studio Labs, Tech Hub Sector 4, India</span>
+                <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                <span>PrintX Studio Labs, Bengaluru, India</span>
               </div>
               <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-red-500 shrink-0" />
+                <Mail className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                 <span>support@printx.studio</span>
               </div>
               <div className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-red-500 shrink-0" />
+                <Phone className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                 <span>+91 98765 43210</span>
               </div>
             </div>
           </div>
 
-          {/* Shop Categories */}
           <div>
-            <h4 className="text-white font-semibold text-sm tracking-wider uppercase mb-4">
-              Catalog
-            </h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-sm font-semibold text-[var(--ink)] mb-3">Shop</h4>
+            <ul className="space-y-1 text-xs">
               <li>
-                <Link href="/products?category=desk-and-office" className="hover:text-white transition-colors">
-                  Desk & Ergonomics
+                <Link href="/products" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  All products
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=home-and-decor" className="hover:text-white transition-colors">
-                  Home & Voronoi Decor
+                <Link href="/categories" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Categories
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=gaming-and-cosplay" className="hover:text-white transition-colors">
-                  Gaming & Controller Stands
+                <Link href="/products?category=desk-and-office" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Desk &amp; office
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=miniatures-and-art" className="hover:text-white transition-colors">
-                  8K Resin Miniatures
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=engineering-and-parts" className="hover:text-white transition-colors">
-                  Engineering & Drone Parts
+                <Link href="/products?category=engineering-and-parts" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Engineering parts
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Custom Services */}
           <div>
-            <h4 className="text-white font-semibold text-sm tracking-wider uppercase mb-4">
-              Custom Services
-            </h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-sm font-semibold text-[var(--ink)] mb-3">Custom print</h4>
+            <ul className="space-y-1 text-xs">
               <li>
-                <Link href="/custom-print" className="text-red-400 hover:text-red-300 font-medium transition-colors">
-                  Upload STL / OBJ / 3MF
+                <Link href="/custom-print" className="text-[var(--accent)] font-semibold hover:underline inline-flex items-center min-h-[44px]">
+                  Upload 3D file
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="hover:text-white transition-colors">
-                  How Custom Print Works
+                <Link href="/#how-it-works" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  How it works
                 </Link>
               </li>
               <li>
-                <Link href="/#materials" className="hover:text-white transition-colors">
-                  Filaments & Resin Specs
+                <Link href="/#materials" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Materials guide
                 </Link>
               </li>
               <li>
-                <Link href="/account" className="hover:text-white transition-colors">
-                  Track Custom Quotes
+                <Link href="/account" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Track custom quotes
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Account & Policies */}
           <div>
-            <h4 className="text-white font-semibold text-sm tracking-wider uppercase mb-4">
-              Account & Info
-            </h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-sm font-semibold text-[var(--ink)] mb-3">Account &amp; legal</h4>
+            <ul className="space-y-1 text-xs">
               <li>
-                <Link href="/account" className="hover:text-white transition-colors">
-                  My Orders & Account
+                <Link href="/account" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  My orders &amp; account
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-white transition-colors">
-                  Terms & Conditions
+                <Link href="/cart" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Shopping cart
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="hover:text-white transition-colors">
-                  Privacy Policy
+                <Link href="/terms" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Terms &amp; conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="hover:text-[var(--ink)] transition-colors inline-flex items-center min-h-[44px]">
+                  Privacy policy
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-8 border-t border-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
-          <p>© {new Date().getFullYear()} PrintX Studio. All rights reserved. Precision Additive Manufacturing.</p>
-          <div className="flex items-center gap-4 text-zinc-300">
-            <span>Stripe Secured</span>
-            <span>•</span>
-            <span>UPI / Cards Accepted</span>
-            <span>•</span>
-            <span className="text-red-400 font-medium">Made with Passion in India</span>
-          </div>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs px-1">
+          <p>© {new Date().getFullYear()} PrintX Studio. All rights reserved.</p>
+          <p className="text-[var(--ink-muted)]">Stripe, UPI &amp; Cards accepted • Made in India</p>
         </div>
       </div>
     </footer>

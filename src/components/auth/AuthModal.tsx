@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Lock, Mail, User, Phone, MapPin, Building, Sparkles, AlertCircle, ArrowRight } from "lucide-react";
+import { X, Lock, Mail, User, Phone, MapPin, Building, AlertCircle, ArrowRight } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 export default function AuthModal() {
@@ -57,90 +57,92 @@ export default function AuthModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-md p-6 sm:p-8 rounded-3xl bg-zinc-900 border border-zinc-800 shadow-2xl space-y-6">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        className="relative w-full max-w-md max-h-[90vh] overflow-y-auto p-6 sm:p-8 app-card space-y-5"
+      >
         <button
+          type="button"
           onClick={closeAuthModal}
-          className="absolute top-5 right-5 p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+          aria-label="Close sign in dialog"
+          className="absolute top-4 right-4 min-w-[44px] min-h-[44px] rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] hover:bg-[var(--bg-subtle)] flex items-center justify-center transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Header */}
-        <div className="text-center space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/60 border border-red-500/30 text-[11px] font-bold text-red-400 uppercase tracking-wider mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>PrintX Customer Portal</span>
-          </div>
-          <h2 className="text-2xl font-black text-white">
-            {authMode === "login" ? "Welcome Back" : "Create Maker Account"}
+        <div className="space-y-1.5 pr-10">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--accent)] text-white text-xs font-semibold">
+            PrintX account
+          </span>
+          <h2 id="auth-modal-title" className="text-2xl font-bold text-[var(--ink)]">
+            {authMode === "login" ? "Welcome back" : "Create your account"}
           </h2>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-[var(--ink-muted)]">
             {authMode === "login"
-              ? "Access your live 3D print orders, shipments & tax invoices"
-              : "Track production, slice custom CAD files & save delivery addresses"}
+              ? "Sign in to view orders, custom print quotes, and invoices."
+              : "Save delivery details, track prints, and access custom quotes."}
           </p>
         </div>
 
-        {/* Error Alert */}
         {error && (
-          <div className="p-3.5 rounded-xl bg-red-950/50 border border-red-500/40 flex items-start gap-2.5 text-xs text-red-300">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-[14px] bg-red-500/15 flex items-start gap-2.5 text-xs text-[var(--accent)]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
           {authMode === "register" && (
             <>
               <div>
-                <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                  Full Name *
+                <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                  Full name *
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]" />
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Vikram Sharma"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                    className="app-input w-full h-11 pl-10 pr-4 text-sm"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                    Phone Number
+                  <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                    Phone number
                   </label>
                   <div className="relative">
-                    <Phone className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]" />
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98765 43210"
-                      className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                      className="app-input w-full h-11 pl-10 pr-3 text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                    Company / Studio (Opt.)
+                  <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                    Company (optional)
                   </label>
                   <div className="relative">
-                    <Building className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+                    <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]" />
                     <input
                       type="text"
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
                       placeholder="Maker Lab"
-                      className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                      className="app-input w-full h-11 pl-10 pr-3 text-sm"
                     />
                   </div>
                 </div>
@@ -149,28 +151,28 @@ export default function AuthModal() {
           )}
 
           <div>
-            <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-              Email Address *
+            <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+              Email address *
             </label>
             <div className="relative">
-              <Mail className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                className="app-input w-full h-11 pl-10 pr-4 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
               Password *
             </label>
             <div className="relative">
-              <Lock className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]" />
               <input
                 type="password"
                 required
@@ -178,27 +180,27 @@ export default function AuthModal() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                className="app-input w-full h-11 pl-10 pr-4 text-sm"
               />
             </div>
             {authMode === "register" && (
-              <p className="text-[10px] text-zinc-500 mt-1">Minimum 6 characters</p>
+              <p className="text-[11px] text-[var(--ink-muted)] mt-1">Minimum 6 characters</p>
             )}
           </div>
 
           {authMode === "register" && (
-            <div>
-              <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                Default Shipping Address
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[var(--ink)]">
+                Shipping address
               </label>
               <div className="relative">
-                <MapPin className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+                <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]" />
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Street, Building, Flat / Unit"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-red-500 mb-2"
+                  placeholder="Street, building, flat / unit"
+                  className="app-input w-full h-11 pl-10 pr-4 text-sm"
                 />
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -207,21 +209,21 @@ export default function AuthModal() {
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="City"
-                  className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-[11px] placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                  className="app-input h-11 px-3 text-xs"
                 />
                 <input
                   type="text"
                   value={state}
                   onChange={(e) => setState(e.target.value)}
                   placeholder="State"
-                  className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-[11px] placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                  className="app-input h-11 px-3 text-xs"
                 />
                 <input
                   type="text"
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
-                  placeholder="PIN Code"
-                  className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white text-[11px] placeholder-zinc-600 focus:outline-none focus:border-red-500"
+                  placeholder="PIN"
+                  className="app-input h-11 px-3 text-xs"
                 />
               </div>
             </div>
@@ -230,33 +232,32 @@ export default function AuthModal() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider glow-crimson flex items-center justify-center gap-2 transition-all mt-2"
+            className="w-full min-h-[48px] py-3 px-5 app-pill-accent disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 transition-colors mt-2"
           >
             {loading ? (
-              <span>Processing...</span>
+              <span>Please wait...</span>
             ) : (
               <>
-                <span>{authMode === "login" ? "Sign In to Account" : "Complete Registration"}</span>
+                <span>{authMode === "login" ? "Sign in" : "Create account"}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        {/* Switch Mode */}
-        <div className="text-center pt-2 border-t border-zinc-800 text-xs text-zinc-400">
+        <div className="text-center pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
           {authMode === "login" ? (
             <span>
-              Don&apos;t have an account?{" "}
+              New to PrintX Studio?{" "}
               <button
                 type="button"
                 onClick={() => {
                   setError(null);
                   setAuthMode("register");
                 }}
-                className="text-red-400 hover:text-red-300 font-bold ml-1"
+                className="text-[var(--ink)] font-semibold underline ml-1 min-h-[44px] inline-flex items-center"
               >
-                Sign Up
+                Create account
               </button>
             </span>
           ) : (
@@ -268,9 +269,9 @@ export default function AuthModal() {
                   setError(null);
                   setAuthMode("login");
                 }}
-                className="text-red-400 hover:text-red-300 font-bold ml-1"
+                className="text-[var(--ink)] font-semibold underline ml-1 min-h-[44px] inline-flex items-center"
               >
-                Sign In
+                Sign in
               </button>
             </span>
           )}

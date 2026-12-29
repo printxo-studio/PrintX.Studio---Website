@@ -1,216 +1,279 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
-  Sparkles,
+  Search,
+  SlidersHorizontal,
   ArrowRight,
-  Layers,
-  ShieldCheck,
-  Zap,
-  Cpu,
+  ArrowUpRight,
   UploadCloud,
-  CheckCircle2,
-  Star,
-  Flame,
-  Truck,
   Box,
+  Layers,
+  Sparkles,
+  Star,
+  Home as HomeIcon,
+  Gamepad2,
+  Briefcase,
+  Wrench,
 } from "lucide-react";
-import { INITIAL_PRODUCTS, INITIAL_CATEGORIES } from "@/lib/mock-data";
+import { INITIAL_CATEGORIES } from "@/lib/mock-data";
+import { useAuth } from "@/lib/auth-context";
 import ProductCard from "@/components/products/ProductCard";
-import ModelViewer from "@/components/3d/ModelViewer";
+import HowItWorksInfographic from "@/components/home/HowItWorksInfographic";
+
+const CATEGORY_ICONS: Record<
+  string,
+  React.ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
+  "desk-and-office": Briefcase,
+  "home-and-decor": HomeIcon,
+  "gaming-and-cosplay": Gamepad2,
+  "miniatures-and-art": Sparkles,
+  "engineering-and-parts": Wrench,
+};
 
 export default function HomePage() {
+  const router = useRouter();
+  const { customer } = useAuth();
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>("all");
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [brokenCatImages, setBrokenCatImages] = useState<Record<string, boolean>>({});
 
-  React.useEffect(() => {
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
     fetch("/api/products")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("Unable to load catalog");
+        return r.json();
+      })
       .then((data) => {
         if (data.products && Array.isArray(data.products)) {
           setProducts(data.products);
+        } else {
+          setProducts([]);
         }
       })
-      .catch((err) => console.error("Error loading products:", err))
+      .catch((err) => {
+        console.error("Error loading products:", err);
+        setError("Could not load products right now.");
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    router.push(q ? `/products?search=${encodeURIComponent(q)}` : "/products");
+  };
 
   const featuredProducts = products.filter((p) => p.isFeatured !== false);
   const filteredProducts =
     activeCategoryFilter === "all"
-      ? (featuredProducts.length > 0 ? featuredProducts : products)
-      : products.filter((p) => p.categoryId === activeCategoryFilter || p.category?.slug === activeCategoryFilter);
+      ? featuredProducts.length > 0
+        ? featuredProducts
+        : products
+      : products.filter(
+          (p) =>
+            p.categoryId === activeCategoryFilter ||
+            p.category?.slug === activeCategoryFilter
+        );
+
+  const firstName = customer?.name ? customer.name.split(" ")[0] : null;
 
   return (
-    <div className="flex flex-col gap-20 sm:gap-28 pb-24 overflow-hidden">
-      {/* 1. HERO SECTION */}
-      <section className="relative min-h-[90vh] flex items-center justify-center pt-8 pb-16 bg-grid-pattern">
-        {/* Ambient Gradient Glows */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-red-600/15 blur-[120px] rounded-full pointer-events-none" />
-        <div className="absolute bottom-10 left-10 w-[300px] h-[300px] bg-zinc-800/20 blur-[100px] rounded-full pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-red-500/30 text-xs font-semibold text-zinc-300 backdrop-blur-md">
-                <span className="flex h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                <span>Next-Gen Additive Manufacturing Studio</span>
-                <span className="text-zinc-600">•</span>
-                <span className="text-red-400">0.08mm Layer Accuracy</span>
-              </div>
-
-              <h1 className="text-4xl sm:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08]">
-                Turn Digital CAD Into{" "}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-red-400 to-rose-200">
-                  Precision Physical
-                </span>{" "}
-                Reality.
-              </h1>
-
-              <p className="text-base sm:text-lg text-zinc-400 max-w-2xl leading-relaxed mx-auto lg:mx-0">
-                PrintX Studio crafts gallery-grade functional decor, mechanical engineering prototypes, and high-detail figurines. Upload your 3D files for an instant quote or shop our bespoke ready-made catalog.
-              </p>
-
-              {/* Primary CTAs */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-4">
-                <Link
-                  href="/custom-print"
-                  className="w-full sm:w-auto px-8 py-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm tracking-wide uppercase transition-all shadow-xl shadow-red-950/50 glow-crimson flex items-center justify-center gap-2 group"
-                >
-                  <UploadCloud className="w-5 h-5 transition-transform group-hover:-translate-y-0.5" />
-                  <span>Request Custom Print</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-
-                <Link
-                  href="/products"
-                  className="w-full sm:w-auto px-8 py-4 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-white font-semibold text-sm border border-zinc-700/80 transition-all flex items-center justify-center gap-2"
-                >
-                  <span>Shop Catalog</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-
-              {/* Trust Micro-Metrics */}
-              <div className="pt-6 border-t border-zinc-900 grid grid-cols-3 gap-4 max-w-lg mx-auto lg:mx-0 text-left">
-                <div>
-                  <div className="text-2xl font-black text-white">0.08<span className="text-red-500 text-sm">mm</span></div>
-                  <div className="text-[11px] text-zinc-500 font-medium">Layer Resolution</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-white">24<span className="text-red-500 text-sm">h</span></div>
-                  <div className="text-[11px] text-zinc-500 font-medium">Standard Dispatch</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-white">15<span className="text-red-500 text-sm">+</span></div>
-                  <div className="text-[11px] text-zinc-500 font-medium">Industrial Polymers</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Side: Interactive 3D Canvas Preview */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md w-full">
-                {/* Decorative border frame */}
-                <div className="absolute -inset-1.5 rounded-3xl bg-gradient-to-r from-red-600/40 via-zinc-700/30 to-red-600/40 opacity-75 blur-md -z-10" />
-                <ModelViewer
-                  title="Interactive Studio Model Inspector"
-                  dimensions={{ x: 140, y: 140, z: 165 }}
-                  defaultColor="#E50914"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. CATEGORY SPOTLIGHT */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-8 sm:space-y-12">
+      {/* 1. Compact Greeting & Mobile Search */}
+      <section className="space-y-4">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-red-500 mb-1.5 block">
-              Additive Catalog
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              Curated Maker Collections
-            </h2>
+            <p className="text-xs sm:text-sm text-[var(--ink-muted)] font-medium">
+              {firstName ? `Welcome back, ${firstName}` : "Precision 3D printing"}
+            </p>
+            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[var(--ink)]">
+              Discover custom &amp; ready prints
+            </h1>
           </div>
           <Link
-            href="/categories"
-            className="text-sm font-semibold text-zinc-400 hover:text-white flex items-center gap-1.5 transition-colors group"
+            href="/products"
+            className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors"
           >
-            <span>View All Categories</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            <span>Browse all</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {INITIAL_CATEGORIES.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/products?category=${cat.slug}`}
-              className="group relative rounded-2xl overflow-hidden aspect-[4/5] bg-zinc-900 border border-zinc-800/80 hover:border-red-500/60 transition-all duration-300 flex flex-col justify-end p-5"
-            >
-              <Image
-                src={cat.image || "/logo-icon.svg"}
-                alt={cat.name}
-                fill
-                className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-70 group-hover:opacity-90"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/50 to-transparent" />
-              
-              <div className="relative z-10">
-                <span className="text-[11px] font-semibold text-red-400 uppercase tracking-wider block mb-1">
-                  {cat.productCount ?? 3} Designs
-                </span>
-                <h3 className="text-lg font-bold text-white group-hover:text-red-400 transition-colors">
-                  {cat.name}
-                </h3>
-                <p className="text-xs text-zinc-400 line-clamp-1 mt-1 opacity-80 group-hover:opacity-100 transition-opacity">
-                  {cat.description}
-                </p>
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 lg:hidden">
+          <div className="relative flex-1">
+            <Search
+              className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={1.75}
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search prints or materials..."
+              aria-label="Search prints or materials"
+              className="app-input w-full h-11 pl-10 pr-3 text-sm"
+            />
+          </div>
+          <Link
+            href="/products"
+            aria-label="Filter products"
+            className="min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--ink)]"
+          >
+            <SlidersHorizontal className="w-4 h-4" strokeWidth={1.75} />
+          </Link>
+        </form>
+      </section>
+
+      {/* 2. Single Promo Banner with Product Cutout (Crimson / Obsidian / White Palette) */}
+      <section aria-label="Custom 3D print promo">
+        <div className="relative overflow-hidden rounded-[24px] bg-[var(--accent)] p-6 sm:p-8 lg:p-10 text-white shadow-lg">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div className="md:col-span-7 space-y-3 sm:space-y-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-white text-xs font-semibold">
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>STL • OBJ • 3MF • STEP</span>
+              </span>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-tight">
+                Upload your file, get an instant quote
+              </h2>
+              <p className="text-sm text-white/85 max-w-lg">
+                Preview your CAD mesh in 3D, select industrial polymers or 8K resin, and send straight to our print studio.
+              </p>
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/custom-print"
+                  className="min-h-[44px] px-6 py-2.5 rounded-full bg-white text-[#171617] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#171617] hover:text-white transition-colors shadow-xs"
+                >
+                  <span>Start custom print</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/#how-it-works"
+                  className="min-h-[44px] px-4 py-2.5 rounded-full text-sm font-semibold text-white hover:bg-white/15 inline-flex items-center transition-colors"
+                >
+                  How it works
+                </Link>
               </div>
-            </Link>
-          ))}
+            </div>
+
+            <div className="md:col-span-5 flex items-center justify-center">
+              <div className="relative w-48 h-40 sm:w-64 sm:h-48 rounded-[24px] bg-[#171617]/20 border border-white/25 flex items-center justify-center p-4">
+                <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-white flex items-center justify-center shadow-md">
+                  <Box className="w-16 h-16 sm:w-20 sm:h-20 text-[#171617]" strokeWidth={1.35} />
+                </div>
+                <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#171617] text-white text-[11px] font-medium whitespace-nowrap">
+                  Live 3D mesh check
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 3. FEATURED PRODUCTS & FILTER TABS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-red-500 mb-1.5 block">
-              Flagship Creations
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              Featured 3D Prints
-            </h2>
-          </div>
+      {/* 3. Categories Section — Rectangular Portrait (3:4) Cards with Hover Animations */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)]">Categories</h2>
+          <Link
+            href="/categories"
+            className="min-h-[44px] inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
+          >
+            <span>See all</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
 
-          {/* Quick Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 sm:pb-0 scrollbar-none">
+        <div className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-2 lg:grid lg:grid-cols-5">
+          {INITIAL_CATEGORIES.map((cat) => {
+            const FallbackIcon = CATEGORY_ICONS[cat.slug] || Layers;
+            const showFallback = !cat.image || brokenCatImages[cat.id];
+
+            return (
+              <Link
+                key={cat.id}
+                href={`/products?category=${cat.slug}`}
+                className="group relative aspect-[3/4] min-w-[168px] sm:min-w-[190px] lg:min-w-0 rounded-[24px] overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl flex flex-col justify-end shrink-0"
+              >
+                <div className="absolute inset-0 bg-[var(--bg-subtle)]">
+                  {showFallback ? (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#232226] via-[#171617] to-[#2c151b]">
+                      <FallbackIcon
+                        className="w-12 h-12 text-white/30 transition-transform duration-500 group-hover:scale-110 group-hover:text-[var(--accent)]"
+                        strokeWidth={1.5}
+                      />
+                    </div>
+                  ) : (
+                    <Image
+                      src={cat.image!}
+                      alt={cat.name}
+                      fill
+                      sizes="(max-width: 1024px) 190px, 20vw"
+                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+                      onError={() =>
+                        setBrokenCatImages((prev) => ({ ...prev, [cat.id]: true }))
+                      }
+                    />
+                  )}
+                </div>
+
+                <div className="absolute inset-0 bg-gradient-to-t from-[#171617]/95 via-[#171617]/35 to-transparent transition-opacity duration-300 group-hover:via-[#171617]/55" />
+
+                <span className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-white/90 text-[#171617] flex items-center justify-center transition-all duration-300 group-hover:bg-[var(--accent)] group-hover:text-white">
+                  <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </span>
+
+                <div className="relative z-10 p-4 space-y-1">
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug group-hover:text-[#ffd6de] transition-colors">
+                    {cat.name}
+                  </h3>
+                  <p className="text-[11px] text-white/75 line-clamp-2 max-h-0 opacity-0 group-hover:max-h-10 group-hover:opacity-100 transition-all duration-300 overflow-hidden">
+                    {cat.description}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. Featured Products Grid */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)]">
+            Featured prints
+          </h2>
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             <button
+              type="button"
               onClick={() => setActiveCategoryFilter("all")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 activeCategoryFilter === "all"
-                  ? "bg-red-600 text-white shadow-md shadow-red-950"
-                  : "bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
+                  ? "bg-[var(--accent)] text-white"
+                  : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
               }`}
             >
-              All Featured
+              All featured
             </button>
             {INITIAL_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
+                type="button"
                 onClick={() => setActiveCategoryFilter(cat.id)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                   activeCategoryFilter === cat.id
-                    ? "bg-red-600 text-white shadow-md shadow-red-950"
-                    : "bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
+                    ? "bg-[var(--accent)] text-white"
+                    : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 {cat.name}
@@ -219,225 +282,175 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Product Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="aspect-square rounded-2xl bg-zinc-900/60 border border-zinc-800 animate-pulse" />
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="app-card p-3 space-y-3 animate-pulse">
+                <div className="aspect-square rounded-[18px] bg-[var(--bg-canvas)]" />
+                <div className="h-4 bg-[var(--bg-canvas)] rounded-full w-3/4" />
+                <div className="h-3 bg-[var(--bg-canvas)] rounded-full w-1/2" />
+              </div>
             ))}
           </div>
+        ) : error ? (
+          <div className="app-card p-8 text-center space-y-3">
+            <p className="text-sm font-medium text-[var(--ink)]">{error}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[44px] px-5 rounded-full app-pill-accent text-xs font-semibold"
+            >
+              Retry
+            </button>
+          </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl bg-zinc-900/30 border border-zinc-800 text-zinc-400 space-y-3">
-            <p className="text-sm">Catalog items are currently in queue. Need custom 3D printing right now?</p>
+          <div className="app-card p-8 sm:p-10 text-center space-y-3">
+            <p className="text-sm text-[var(--ink-muted)]">
+              No products matched this filter right now. Need a custom 3D print?
+            </p>
             <Link
               href="/custom-print"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase transition-colors"
+              className="min-h-[44px] px-5 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-2"
             >
-              Get Instant Quote with 3D CAD Upload
+              <span>Upload your 3D file</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredProducts.slice(0, 8).map((product) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
+            {filteredProducts.slice(0, 10).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         )}
       </section>
 
-      {/* 4. HOW CUSTOM 3D PRINTING WORKS */}
-      <section id="how-it-works" className="relative bg-zinc-900/40 border-y border-zinc-800/80 py-20 bg-dots-pattern">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-red-500">
-              Zero Guesswork Quoting
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-              How Custom 3D Printing Works
-            </h2>
-            <p className="text-zinc-400 text-sm sm:text-base">
-              From raw 3D mesh to doorstep delivery. We inspect tolerances, optimize layer orientation, and execute industrial manufacturing.
-            </p>
-          </div>
+      {/* 5. HOW IT WORKS — Continuous Animated Digital Engineering Infographic */}
+      <HowItWorksInfographic />
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
-            {/* Step 1 */}
-            <div className="p-6 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 relative group hover:border-red-500/50 transition-all">
-              <div className="w-12 h-12 rounded-xl bg-red-950/50 border border-red-500/30 flex items-center justify-center text-red-500 font-bold text-lg mb-4">
-                01
-              </div>
-              <h3 className="text-base font-bold text-white mb-2">Upload CAD File</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Drag-and-drop your STL, OBJ, 3MF, or STEP file. Our browser viewer instantly renders the 3D geometry and estimates volume.
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="p-6 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 relative group hover:border-red-500/50 transition-all">
-              <div className="w-12 h-12 rounded-xl bg-red-950/50 border border-red-500/30 flex items-center justify-center text-red-500 font-bold text-lg mb-4">
-                02
-              </div>
-              <h3 className="text-base font-bold text-white mb-2">Slicing & Quote</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Choose material (PLA, PETG, Resin, Carbon Fiber), infill density, and color. Receive a transparent price quote within 2 hours.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="p-6 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 relative group hover:border-red-500/50 transition-all">
-              <div className="w-12 h-12 rounded-xl bg-red-950/50 border border-red-500/30 flex items-center justify-center text-red-500 font-bold text-lg mb-4">
-                03
-              </div>
-              <h3 className="text-base font-bold text-white mb-2">Additive Production</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Once approved, models are queued on high-speed Bambu Lab and 8K resin printers with real-time progress updates in your dashboard.
-              </p>
-            </div>
-
-            {/* Step 4 */}
-            <div className="p-6 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 relative group hover:border-red-500/50 transition-all">
-              <div className="w-12 h-12 rounded-xl bg-red-950/50 border border-red-500/30 flex items-center justify-center text-red-500 font-bold text-lg mb-4">
-                04
-              </div>
-              <h3 className="text-base font-bold text-white mb-2">Optical QC & Dispatch</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Every print is post-processed, cleaned, measured with digital calipers, cushioned in eco-packaging, and shipped express.
-              </p>
-            </div>
-          </div>
-
-          {/* CTA Banner inside How it Works */}
-          <div className="mt-12 p-8 rounded-2xl bg-gradient-to-r from-red-950/60 via-zinc-900 to-red-950/60 border border-red-500/30 flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div>
-              <h3 className="text-xl font-bold text-white">Have a 3D model ready right now?</h3>
-              <p className="text-xs text-zinc-300 mt-1">Upload files up to 50MB. We review mesh watertightness for free.</p>
-            </div>
-            <Link
-              href="/custom-print"
-              className="px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider transition-all shrink-0 glow-crimson"
-            >
-              Start Custom Upload
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. MATERIALS GUIDE */}
-      <section id="materials" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-red-500">
-            Engineered Filaments & Resins
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            Materials Engineered for Every Application
-          </h2>
-          <p className="text-zinc-400 text-sm">
-            We stock only prime, humidity-controlled polymers and resins for flawless layer adhesion.
+      {/* 6. Materials Guide */}
+      <section id="materials" className="space-y-4 scroll-mt-24">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)]">Materials</h2>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Humidity-controlled filaments and 8K photopolymers
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">PLA+ High Precision</h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-950 text-red-400 border border-red-800/40">Popular</span>
+        <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 md:grid md:grid-cols-3 md:gap-4">
+          {[
+            {
+              name: "PLA+ High Precision",
+              badge: "Popular",
+              badgeBg: "bg-[var(--accent)] text-white",
+              desc: "Crisp overhangs and stiff finish for display models and desk gear.",
+              specs: [
+                { label: "Heat deflection", val: "55°C" },
+                { label: "Layer detail", val: "0.08 – 0.20 mm" },
+                { label: "Finish", val: "Matte / Satin" },
+              ],
+            },
+            {
+              name: "PETG Industrial Pro",
+              badge: "Durable",
+              badgeBg: "bg-[var(--ink)] text-[var(--bg-surface)]",
+              desc: "Impact-resistant and weather-proof for drone frames and brackets.",
+              specs: [
+                { label: "Heat deflection", val: "75°C" },
+                { label: "Layer detail", val: "0.12 – 0.24 mm" },
+                { label: "Finish", val: "Semi-gloss" },
+              ],
+            },
+            {
+              name: "8K Monochrome Resin",
+              badge: "Micro-detail",
+              badgeBg: "bg-[var(--tile-pink)] text-[var(--ink)]",
+              desc: "Ultra-smooth UV-cured detail for miniatures and precision masters.",
+              specs: [
+                { label: "Heat deflection", val: "60°C" },
+                { label: "Layer detail", val: "0.025 – 0.05 mm" },
+                { label: "Finish", val: "Smooth mold-like" },
+              ],
+            },
+          ].map((mat) => (
+            <div
+              key={mat.name}
+              className="app-card p-5 min-w-[275px] md:min-w-0 snap-start space-y-3 shrink-0"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-[var(--ink)]">{mat.name}</h3>
+                <span
+                  className={`px-2.5 py-1 rounded-full ${mat.badgeBg} text-[11px] font-semibold shrink-0`}
+                >
+                  {mat.badge}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--ink-muted)] leading-relaxed">{mat.desc}</p>
+              <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-1.5 text-xs">
+                {mat.specs.map((s) => (
+                  <div key={s.label} className="flex justify-between">
+                    <span className="text-[var(--ink-muted)]">{s.label}</span>
+                    <strong className="text-[var(--ink)]">{s.val}</strong>
+                  </div>
+                ))}
+              </div>
             </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              Biopolymer with superior stiffness and razor-sharp overhangs. Ideal for architectural models, display figurines, and aesthetic desk organizers.
-            </p>
-            <div className="space-y-2 text-xs text-zinc-300 pt-3 border-t border-zinc-800">
-              <div className="flex justify-between"><span>Heat Deflection:</span><strong>55°C</strong></div>
-              <div className="flex justify-between"><span>Layer Detail:</span><strong>0.08 - 0.20 mm</strong></div>
-              <div className="flex justify-between"><span>Finish:</span><strong>Smooth Matte / Satin</strong></div>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">PETG Industrial Pro</h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">Durable</span>
-            </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              High impact resistance, weather-proof, and chemical resilience. Perfect for drone brackets, robotics enclosures, and outdoor fixtures.
-            </p>
-            <div className="space-y-2 text-xs text-zinc-300 pt-3 border-t border-zinc-800">
-              <div className="flex justify-between"><span>Heat Deflection:</span><strong>75°C</strong></div>
-              <div className="flex justify-between"><span>Layer Detail:</span><strong>0.12 - 0.24 mm</strong></div>
-              <div className="flex justify-between"><span>Finish:</span><strong>Semi-Gloss / Translucent</strong></div>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">8K Monochrome Resin</h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-950 text-red-400 border border-red-800/40">Micro-Detail</span>
-            </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              Photopolymer cured under 8K UV projection for microscopic surface smoothness. Ideal for tabletop RPG figurines, jewelry masters, and medical models.
-            </p>
-            <div className="space-y-2 text-xs text-zinc-300 pt-3 border-t border-zinc-800">
-              <div className="flex justify-between"><span>Heat Deflection:</span><strong>60°C</strong></div>
-              <div className="flex justify-between"><span>Layer Detail:</span><strong>0.025 - 0.05 mm</strong></div>
-              <div className="flex justify-between"><span>Finish:</span><strong>Injection-Mold Smooth</strong></div>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* 6. CLIENT TESTIMONIALS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
-          <span className="text-xs font-bold uppercase tracking-widest text-red-500">
-            Trusted by Creators
-          </span>
-          <h2 className="text-3xl font-black text-white">Studio Stories & Feedback</h2>
+      {/* 7. Customer Reviews */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)]">
+            Creator stories
+          </h2>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Feedback from designers and engineers
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-4">
-            <div className="flex text-amber-400 gap-1">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-amber-400" />
-              ))}
+        <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 md:grid md:grid-cols-3 md:gap-4">
+          {[
+            {
+              quote:
+                "The Voronoi lamp is a work of art on my desk. Clean layer lines and zero stringing.",
+              author: "Vikram S.",
+              role: "Lead UX Designer, Bangalore",
+            },
+            {
+              quote:
+                "Uploaded a split keyboard housing in Carbon-Fiber PLA. Tolerances were dead-on for the PCB.",
+              author: "Arjun M.",
+              role: "Robotics Engineer, Pune",
+            },
+            {
+              quote:
+                "The 8K resin miniature detail is staggering. Sharper than pieces I paid double for.",
+              author: "Rohan K.",
+              role: "Tabletop Game Master, Mumbai",
+            },
+          ].map((rev) => (
+            <div
+              key={rev.author}
+              className="app-card p-5 min-w-[270px] md:min-w-0 snap-start space-y-3 shrink-0 flex flex-col justify-between"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1 text-[var(--accent)]">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-3.5 h-3.5 fill-[var(--accent)]" />
+                  ))}
+                </div>
+                <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed">
+                  &ldquo;{rev.quote}&rdquo;
+                </p>
+              </div>
+              <div className="pt-2 border-t border-[var(--border-subtle)]">
+                <div className="text-xs font-bold text-[var(--ink)]">{rev.author}</div>
+                <div className="text-[11px] text-[var(--ink-muted)]">{rev.role}</div>
+              </div>
             </div>
-            <p className="text-xs text-zinc-300 leading-relaxed italic">
-              &quot;The Voronoi lamp is a work of art on my desk. Clean layer lines, no stringing whatsoever, and the red accent matches my studio aesthetics.&quot;
-            </p>
-            <div className="pt-2 border-t border-zinc-800/80">
-              <div className="text-xs font-bold text-white">Vikram S.</div>
-              <div className="text-[11px] text-zinc-500">Lead UX Designer, Bangalore</div>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-4">
-            <div className="flex text-amber-400 gap-1">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-amber-400" />
-              ))}
-            </div>
-            <p className="text-xs text-zinc-300 leading-relaxed italic">
-              &quot;Uploaded a complex mechanical split keyboard housing in Carbon-Fiber PLA. Tolerances were dead-on for the PCB and Kailh switches. Outstanding turnaround.&quot;
-            </p>
-            <div className="pt-2 border-t border-zinc-800/80">
-              <div className="text-xs font-bold text-white">Arjun M.</div>
-              <div className="text-[11px] text-zinc-500">Robotics Engineer, Pune</div>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-4">
-            <div className="flex text-amber-400 gap-1">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-amber-400" />
-              ))}
-            </div>
-            <p className="text-xs text-zinc-300 leading-relaxed italic">
-              &quot;The 8K resin miniature detail is staggering. The dragon scales are sharper than injected miniatures I paid double for abroad.&quot;
-            </p>
-            <div className="pt-2 border-t border-zinc-800/80">
-              <div className="text-xs font-bold text-white">Rohan K.</div>
-              <div className="text-[11px] text-zinc-500">Tabletop Game Master, Mumbai</div>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
     </div>

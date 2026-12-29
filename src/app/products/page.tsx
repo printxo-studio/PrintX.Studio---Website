@@ -10,29 +10,42 @@ import {
   RotateCcw,
   Layers,
   ArrowUpDown,
-  Filter,
 } from "lucide-react";
-import { INITIAL_PRODUCTS, INITIAL_CATEGORIES } from "@/lib/mock-data";
+import { INITIAL_CATEGORIES } from "@/lib/mock-data";
 import ProductCard from "@/components/products/ProductCard";
 
 function ProductCatalogContent() {
   const searchParams = useSearchParams();
   const initialCategory = searchParams.get("category") || "all";
+  const initialSearch = searchParams.get("search") || "";
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedMaterial, setSelectedMaterial] = useState<string>("all");
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating">("featured");
-  const [priceMax, setPriceMax] = useState<number>(3500);
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating">(
+    "featured"
+  );
+  const [priceMax, setPriceMax] = useState<number>(10000);
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [publishedProducts, setPublishedProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSearchQuery(searchParams.get("search") || "");
+    const catParam = searchParams.get("category");
+    if (catParam) setSelectedCategory(catParam);
+  }, [searchParams]);
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     fetch("/api/products")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to fetch catalog");
+        return r.json();
+      })
       .then((data) => {
         if (data.products && Array.isArray(data.products)) {
           setPublishedProducts(data.products);
@@ -42,71 +55,84 @@ function ProductCatalogContent() {
       })
       .catch((err) => {
         console.error("Error loading products:", err);
+        setError("Unable to load products right now.");
         setPublishedProducts([]);
       })
       .finally(() => setLoading(false));
   }, []);
 
-  const combinedProducts = publishedProducts;
-
-  // Extract unique materials
   const allMaterials = useMemo(() => {
     const set = new Set<string>();
-    combinedProducts.forEach((p) => {
-      const simplified = (p.material || "PLA").split(" ")[0]; // e.g. PETG, PLA+, Carbon, Resin
+    publishedProducts.forEach((p) => {
+      const simplified = (p.material || "PLA").split(" ")[0];
       set.add(simplified);
     });
     return Array.from(set);
-  }, [combinedProducts]);
+  }, [publishedProducts]);
 
-  // Filtered & Sorted products
+  const maxCatalogPrice = useMemo(() => {
+    const highest = publishedProducts.reduce(
+      (max, p) => Math.max(max, Number(p.salePrice ?? p.price ?? 0)),
+      3500
+    );
+    return Math.max(3500, Math.ceil(highest / 500) * 500);
+  }, [publishedProducts]);
+
   const filteredProducts = useMemo(() => {
-    return combinedProducts.filter((product) => {
-      // Search
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesName = product.name.toLowerCase().includes(query);
-        const matchesDesc = product.shortDescription.toLowerCase().includes(query);
-        const matchesMaterial = product.material.toLowerCase().includes(query);
-        if (!matchesName && !matchesDesc && !matchesMaterial) return false;
-      }
+    return publishedProducts
+      .filter((product) => {
+        if (searchQuery.trim()) {
+          const query = searchQuery.toLowerCase();
+          const matchesName = product.name.toLowerCase().includes(query);
+          const matchesDesc = (product.shortDescription || "").toLowerCase().includes(query);
+          const matchesMaterial = (product.material || "").toLowerCase().includes(query);
+          if (!matchesName && !matchesDesc && !matchesMaterial) return false;
+        }
 
-      // Category
-      if (selectedCategory !== "all") {
-        const cat = INITIAL_CATEGORIES.find((c) => c.slug === selectedCategory);
-        if (cat && product.categoryId !== cat.id) return false;
-        if (!cat && product.categoryId !== selectedCategory) return false;
-      }
+        if (selectedCategory !== "all") {
+          const cat = INITIAL_CATEGORIES.find((c) => c.slug === selectedCategory);
+          const matchesCat =
+            (cat && product.categoryId === cat.id) ||
+            product.categoryId === selectedCategory ||
+            product.category?.slug === selectedCategory;
+          if (!matchesCat) return false;
+        }
 
-      // Material
-      if (selectedMaterial !== "all") {
-        if (!product.material.toLowerCase().includes(selectedMaterial.toLowerCase())) {
+        if (selectedMaterial !== "all") {
+          if (!(product.material || "").toLowerCase().includes(selectedMaterial.toLowerCase())) {
+            return false;
+          }
+        }
+
+        if (inStockOnly && product.stockQuantity <= 0) {
           return false;
         }
-      }
 
-      // In stock
-      if (inStockOnly && product.stockQuantity <= 0) {
-        return false;
-      }
+        const effectivePrice = product.salePrice ?? product.price;
+        if (effectivePrice > priceMax) {
+          return false;
+        }
 
-      // Price
-      const effectivePrice = product.salePrice ?? product.price;
-      if (effectivePrice > priceMax) {
-        return false;
-      }
+        return true;
+      })
+      .sort((a, b) => {
+        const priceA = a.salePrice ?? a.price;
+        const priceB = b.salePrice ?? b.price;
 
-      return true;
-    }).sort((a, b) => {
-      const priceA = a.salePrice ?? a.price;
-      const priceB = b.salePrice ?? b.price;
-
-      if (sortBy === "price-asc") return priceA - priceB;
-      if (sortBy === "price-desc") return priceB - priceA;
-      if (sortBy === "rating") return (b.rating ?? 0) - (a.rating ?? 0);
-      return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
-    });
-  }, [searchQuery, selectedCategory, selectedMaterial, inStockOnly, sortBy, priceMax]);
+        if (sortBy === "price-asc") return priceA - priceB;
+        if (sortBy === "price-desc") return priceB - priceA;
+        if (sortBy === "rating") return (b.rating ?? 0) - (a.rating ?? 0);
+        return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+      });
+  }, [
+    publishedProducts,
+    searchQuery,
+    selectedCategory,
+    selectedMaterial,
+    inStockOnly,
+    sortBy,
+    priceMax,
+  ]);
 
   const resetFilters = () => {
     setSearchQuery("");
@@ -114,306 +140,269 @@ function ProductCatalogContent() {
     setSelectedMaterial("all");
     setInStockOnly(false);
     setSortBy("featured");
-    setPriceMax(3500);
+    setPriceMax(maxCatalogPrice);
   };
 
+  const hasActiveFilters =
+    selectedCategory !== "all" ||
+    selectedMaterial !== "all" ||
+    inStockOnly ||
+    Boolean(searchQuery) ||
+    priceMax < maxCatalogPrice;
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      {/* Header Banner */}
-      <div className="mb-8">
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-red-500 uppercase tracking-wider mb-2">
-          <span>PrintX Studio</span>
-          <span>•</span>
-          <span>Storefront</span>
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-[var(--ink-muted)]">PrintX Store</p>
+          <h1 className="text-2xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
+            Shop 3D prints
+          </h1>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-          Precision 3D Printed Catalog
-        </h1>
-        <p className="text-sm text-zinc-400 mt-2 max-w-xl">
-          Explore ready-to-ship maker accessories, Voronoi architectural decor, and ultra-dense functional components.
-        </p>
+        <Link
+          href="/categories"
+          className="min-h-[44px] px-4 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--ink)] inline-flex items-center self-start sm:self-auto hover:border-[var(--border-strong)]"
+        >
+          Browse categories
+        </Link>
       </div>
 
-      {/* Search & Mobile Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 mb-8">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-3.5 top-3 w-4 h-4 text-zinc-400" />
+      {/* Search + Sort + Filter Trigger */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="relative w-full sm:flex-1">
+          <Search
+            className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.75}
+          />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products by title, filament material, or keywords..."
-            className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
+            placeholder="Search products, filament, or keywords..."
+            aria-label="Search catalog"
+            className="app-input w-full h-11 pl-10 pr-10 text-sm"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-2.5 text-zinc-500 hover:text-white"
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-          {/* Sorting */}
-          <div className="relative">
+        <div className="flex items-center gap-2.5 justify-between sm:justify-end">
+          <div className="relative flex-1 sm:flex-initial">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500 appearance-none pr-8 cursor-pointer"
+              aria-label="Sort products"
+              className="app-input w-full sm:w-auto h-11 pl-3.5 pr-8 text-xs font-semibold appearance-none cursor-pointer"
             >
-              <option value="featured">Featured First</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="rating">Top Customer Rated</option>
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: Low to high</option>
+              <option value="price-desc">Price: High to low</option>
+              <option value="rating">Top rated</option>
             </select>
-            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-3 pointer-events-none" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
-          {/* Mobile Filter Toggle */}
           <button
-            onClick={() => setIsMobileFiltersOpen(true)}
-            className="lg:hidden flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-300"
+            type="button"
+            onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+            className={`min-h-[44px] px-4 rounded-[14px] border text-xs font-semibold flex items-center gap-2 transition-colors ${
+              isFiltersOpen
+                ? "bg-[var(--accent)] text-white border-[var(--accent)]"
+                : "bg-[var(--bg-surface)] text-[var(--ink)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+            }`}
           >
-            <Filter className="w-4 h-4 text-red-500" />
+            <SlidersHorizontal className="w-4 h-4" />
             <span>Filters</span>
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        {/* Desktop Sidebar Filters */}
-        <aside className="hidden lg:block space-y-6 bg-zinc-900/40 p-6 rounded-2xl border border-zinc-800/80 h-fit sticky top-24">
-          <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
-            <div className="flex items-center gap-2 font-bold text-sm text-white">
-              <SlidersHorizontal className="w-4 h-4 text-red-500" />
-              <span>Filters</span>
-            </div>
+      {/* Horizontal Filter Chips (Categories + Materials) */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("all")}
+            className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+              selectedCategory === "all"
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)]"
+            }`}
+          >
+            All ({publishedProducts.length})
+          </button>
+          {INITIAL_CATEGORIES.map((cat) => (
             <button
-              onClick={resetFilters}
-              className="text-xs text-zinc-400 hover:text-red-400 flex items-center gap-1 transition-colors"
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.slug)}
+              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                selectedCategory === cat.slug
+                  ? "bg-[var(--accent)] text-white"
+                  : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)]"
+              }`}
             >
-              <RotateCcw className="w-3 h-3" />
-              Reset
+              {cat.name}
             </button>
-          </div>
+          ))}
+        </div>
 
-          {/* Categories */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-              Categories
-            </h4>
-            <div className="space-y-1.5 text-sm">
+        {allMaterials.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setSelectedMaterial("all")}
+              className={`min-h-[36px] px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                selectedMaterial === "all"
+                  ? "bg-[var(--ink)] text-[var(--bg-surface)]"
+                  : "bg-[var(--bg-subtle)] text-[var(--ink)]"
+              }`}
+            >
+              All materials
+            </button>
+            {allMaterials.map((mat) => (
               <button
-                onClick={() => setSelectedCategory("all")}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
-                  selectedCategory === "all"
-                    ? "bg-red-950/60 text-red-400 font-semibold border border-red-500/30"
-                    : "text-zinc-400 hover:text-white hover:bg-zinc-800/50"
+                key={mat}
+                type="button"
+                onClick={() => setSelectedMaterial(mat)}
+                className={`min-h-[36px] px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                  selectedMaterial === mat
+                    ? "bg-[var(--ink)] text-[var(--bg-surface)]"
+                    : "bg-[var(--bg-subtle)] text-[var(--ink)]"
                 }`}
               >
-                <span>All Categories</span>
-                <span>{combinedProducts.length}</span>
+                {mat}
               </button>
-              {INITIAL_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.slug)}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
-                    selectedCategory === cat.slug
-                      ? "bg-red-950/60 text-red-400 font-semibold border border-red-500/30"
-                      : "text-zinc-400 hover:text-white hover:bg-zinc-800/50"
-                  }`}
-                >
-                  <span className="truncate">{cat.name}</span>
-                  <span className="text-zinc-500 text-[10px]">
-                    {combinedProducts.filter((p) => p.categoryId === cat.id || p.category?.slug === cat.slug).length}
-                  </span>
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
+        )}
+      </div>
 
-          {/* Material */}
-          <div className="space-y-3 pt-4 border-t border-zinc-800">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-              Material Family
-            </h4>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                onClick={() => setSelectedMaterial("all")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
-                  selectedMaterial === "all"
-                    ? "bg-red-600 text-white border-red-500"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white"
-                }`}
-              >
-                All
-              </button>
-              {allMaterials.map((mat) => (
-                <button
-                  key={mat}
-                  onClick={() => setSelectedMaterial(mat)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
-                    selectedMaterial === mat
-                      ? "bg-red-600 text-white border-red-500"
-                      : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {mat}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Price Range */}
-          <div className="space-y-3 pt-4 border-t border-zinc-800">
-            <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-zinc-400">
-              <span>Max Price</span>
-              <span className="text-white font-mono">₹{priceMax}</span>
+      {/* Expandable Filter Panel (Price Max + Stock) */}
+      {isFiltersOpen && (
+        <div className="app-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex-1 max-w-sm space-y-2">
+            <div className="flex justify-between text-xs font-semibold text-[var(--ink)]">
+              <span>Maximum price</span>
+              <span>₹{priceMax.toLocaleString("en-IN")}</span>
             </div>
             <input
               type="range"
               min={400}
-              max={3500}
+              max={maxCatalogPrice}
               step={50}
-              value={priceMax}
+              value={Math.min(priceMax, maxCatalogPrice)}
               onChange={(e) => setPriceMax(Number(e.target.value))}
-              className="w-full accent-red-600 bg-zinc-800 cursor-pointer"
+              className="w-full accent-[var(--accent)] cursor-pointer"
             />
           </div>
 
-          {/* In Stock Toggle */}
-          <div className="pt-4 border-t border-zinc-800">
-            <label className="flex items-center gap-2.5 cursor-pointer text-xs text-zinc-300">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => setInStockOnly(e.target.checked)}
-                className="w-4 h-4 rounded border-zinc-700 bg-zinc-950 accent-red-600 text-red-600"
-              />
-              <span>In-Stock Ready to Ship Only</span>
-            </label>
-          </div>
-        </aside>
+          <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--ink)] min-h-[44px]">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(e) => setInStockOnly(e.target.checked)}
+              className="w-4 h-4 rounded accent-[var(--accent)]"
+            />
+            <span>In-stock ready to ship only</span>
+          </label>
 
-        {/* Product Grid Area */}
-        <div className="lg:col-span-3 space-y-6">
-          {/* Active filters status bar */}
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <div>
-              Showing <strong className="text-white">{filteredProducts.length}</strong> products
-            </div>
-            {(selectedCategory !== "all" || selectedMaterial !== "all" || inStockOnly || searchQuery) && (
-              <button
-                onClick={resetFilters}
-                className="text-red-400 hover:underline font-medium"
-              >
-                Clear all active filters
-              </button>
-            )}
-          </div>
-
-          {/* Grid, Loading or Empty State */}
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-              {[1, 2, 3, 4, 5, 6].map((idx) => (
-                <div key={idx} className="rounded-2xl bg-zinc-900/40 border border-zinc-800/80 p-4 space-y-4 animate-pulse">
-                  <div className="aspect-square w-full rounded-xl bg-zinc-800/60" />
-                  <div className="h-4 bg-zinc-800 rounded w-3/4" />
-                  <div className="h-3 bg-zinc-800/60 rounded w-full" />
-                  <div className="h-8 bg-zinc-800/40 rounded mt-4" />
-                </div>
-              ))}
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl bg-zinc-900/30 border border-zinc-800/80 space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-zinc-900 flex items-center justify-center text-zinc-600 mx-auto">
-                <Layers className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-white">
-                {combinedProducts.length === 0 ? "No Live Storefront Products" : "No Products Found"}
-              </h3>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-                {combinedProducts.length === 0
-                  ? "Products are currently being prepared in our additive manufacturing studio. You can upload custom CAD designs for instant 3D printing quotes!"
-                  : "Try adjusting your search query, material filter, or max price to view other available prints."}
-              </p>
-              {combinedProducts.length === 0 ? (
-                <Link
-                  href="/custom-print"
-                  className="inline-block px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider transition-colors"
-                >
-                  Upload Custom 3D CAD
-                </Link>
-              ) : (
-                <button
-                  onClick={resetFilters}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition-colors"
-                >
-                  Reset All Filters
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="min-h-[44px] px-4 rounded-full bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset</span>
+          </button>
         </div>
+      )}
+
+      {/* Results Count */}
+      <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+        <span>
+          Showing <strong className="text-[var(--ink)]">{filteredProducts.length}</strong>{" "}
+          {filteredProducts.length === 1 ? "product" : "products"}
+        </span>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="font-semibold text-[var(--ink)] underline min-h-[44px] inline-flex items-center"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
-      {/* Mobile Filter Drawer */}
-      {isMobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden overflow-hidden">
-          <div
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
-            onClick={() => setIsMobileFiltersOpen(false)}
-          />
-          <div className="fixed inset-y-0 right-0 max-w-xs w-full bg-zinc-950 p-6 flex flex-col justify-between shadow-2xl border-l border-zinc-800">
-            <div className="space-y-6 overflow-y-auto">
-              <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
-                <h3 className="text-base font-bold text-white">Filter Products</h3>
-                <button
-                  onClick={() => setIsMobileFiltersOpen(false)}
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Categories */}
-              <div className="space-y-2">
-                <div className="text-xs font-bold uppercase text-zinc-400">Category</div>
-                {INITIAL_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => {
-                      setSelectedCategory(cat.slug);
-                      setIsMobileFiltersOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs ${
-                      selectedCategory === cat.slug
-                        ? "bg-red-600 text-white"
-                        : "bg-zinc-900 text-zinc-300"
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
+      {/* Product Grid: 2 cols mobile, 4-5 cols desktop */}
+      {loading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((idx) => (
+            <div key={idx} className="app-card p-3 space-y-3 animate-pulse">
+              <div className="aspect-square rounded-[18px] bg-[var(--bg-canvas)]" />
+              <div className="h-4 bg-[var(--bg-canvas)] rounded-full w-3/4" />
+              <div className="h-3 bg-[var(--bg-canvas)] rounded-full w-1/2" />
             </div>
-
-            <button
-              onClick={() => setIsMobileFiltersOpen(false)}
-              className="w-full py-3 rounded-xl bg-red-600 text-white font-bold text-xs uppercase"
-            >
-              Apply Filters
-            </button>
+          ))}
+        </div>
+      ) : error ? (
+        <div className="app-card p-10 text-center space-y-3">
+          <p className="text-sm font-semibold text-[var(--ink)]">{error}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-[44px] px-5 rounded-full app-pill-accent text-xs font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="app-card p-10 text-center space-y-3">
+          <div className="w-14 h-14 rounded-full bg-[var(--bg-canvas)] flex items-center justify-center text-[var(--ink-muted)] mx-auto">
+            <Layers className="w-6 h-6" />
           </div>
+          <h3 className="text-base font-bold text-[var(--ink)]">
+            {publishedProducts.length === 0
+              ? "No published products yet"
+              : "No products match your filters"}
+          </h3>
+          <p className="text-xs text-[var(--ink-muted)] max-w-sm mx-auto">
+            {publishedProducts.length === 0
+              ? "Products are published directly from our BOS. You can upload custom 3D files anytime."
+              : "Try clearing filters or searching for another material or item."}
+          </p>
+          {publishedProducts.length === 0 ? (
+            <Link
+              href="/custom-print"
+              className="inline-flex min-h-[44px] items-center px-5 rounded-full app-pill-accent text-xs font-semibold"
+            >
+              Upload custom 3D file
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="min-h-[44px] px-5 rounded-full bg-[var(--ink)] text-[var(--bg-surface)] text-xs font-semibold"
+            >
+              Reset all filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
+          {filteredProducts.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
         </div>
       )}
     </div>
@@ -422,7 +411,13 @@ function ProductCatalogContent() {
 
 export default function ProductCatalogPage() {
   return (
-    <Suspense fallback={<div className="max-w-7xl mx-auto p-12 text-center text-zinc-400">Loading catalog...</div>}>
+    <Suspense
+      fallback={
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-[var(--ink-muted)]">
+          Loading catalog...
+        </div>
+      }
+    >
       <ProductCatalogContent />
     </Suspense>
   );

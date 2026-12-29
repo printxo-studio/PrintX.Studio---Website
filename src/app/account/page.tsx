@@ -1,18 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import {
   Package,
   Layers,
   Heart,
   User,
-  Clock,
-  CheckCircle2,
-  ChevronRight,
   ExternalLink,
-  Sparkles,
   ShoppingBag,
   FileText,
   Truck,
@@ -24,23 +21,35 @@ import {
   Edit3,
   Check,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
-import { SAMPLE_CUSTOM_REQUESTS, INITIAL_PRODUCTS } from "@/lib/mock-data";
+import { SAMPLE_CUSTOM_REQUESTS } from "@/lib/mock-data";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useWishlist, useCart } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import OrderTrackingPipeline from "@/components/orders/OrderTrackingPipeline";
 
-export default function AccountDashboardPage() {
+function AccountDashboardContent() {
+  const searchParams = useSearchParams();
+  const initialTabParam = searchParams.get("tab");
+
   const { customer, isLoading, logout, updateProfile, openAuthModal } = useAuth();
-  const [activeTab, setActiveTab] = useState<"orders" | "quotes" | "profile" | "wishlist">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "quotes" | "profile" | "wishlist">(
+    initialTabParam === "wishlist"
+      ? "wishlist"
+      : initialTabParam === "quotes"
+      ? "quotes"
+      : initialTabParam === "profile"
+      ? "profile"
+      : "orders"
+  );
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
   const [customRequests, setCustomRequests] = useState<any[]>(SAMPLE_CUSTOM_REQUESTS);
-  const { wishlistIds } = useWishlist();
+  const { wishlistIds, toggleWishlist } = useWishlist();
   const { addItem } = useCart();
 
-  // Profile Edit Form State
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -55,7 +64,34 @@ export default function AccountDashboardPage() {
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
 
-  // Sync profile form when customer changes
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (t === "wishlist" || t === "quotes" || t === "profile" || t === "orders") {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    fetch("/api/products")
+      .then((r) => (r.ok ? r.json() : { products: [] }))
+      .then((data) => {
+        if (Array.isArray(data.products)) setCatalogProducts(data.products);
+      })
+      .catch(() => {});
+
+    try {
+      const localReqs = JSON.parse(localStorage.getItem("printxo_custom_requests") || "[]");
+      if (Array.isArray(localReqs) && localReqs.length > 0) {
+        const seen = new Set(localReqs.map((r: any) => r.requestNumber));
+        const merged = [
+          ...localReqs,
+          ...SAMPLE_CUSTOM_REQUESTS.filter((s) => !seen.has(s.requestNumber)),
+        ];
+        setCustomRequests(merged);
+      }
+    } catch (e) {}
+  }, []);
+
   useEffect(() => {
     if (customer) {
       setProfileForm({
@@ -70,7 +106,6 @@ export default function AccountDashboardPage() {
     }
   }, [customer]);
 
-  // Fetch real customer orders
   const fetchOrders = async () => {
     if (!customer) return;
     setLoadingOrders(true);
@@ -104,7 +139,7 @@ export default function AccountDashboardPage() {
     const res = await updateProfile(profileForm);
     setProfileSaving(false);
     if (res.success) {
-      setProfileSuccess("✓ Profile and shipping details updated successfully!");
+      setProfileSuccess("Profile and shipping coordinates updated.");
       setIsEditingProfile(false);
       setTimeout(() => setProfileSuccess(null), 4000);
     } else {
@@ -112,35 +147,115 @@ export default function AccountDashboardPage() {
     }
   };
 
-  const wishlistedProducts = INITIAL_PRODUCTS.filter((p) => wishlistIds.includes(p.id));
+  const wishlistedProducts = catalogProducts.filter((p) => wishlistIds.includes(p.id));
 
-  // If unauthenticated, show welcome login/register screen
+  // Unauthenticated state (still allow viewing local Saved items when tab=wishlist)
   if (!isLoading && !customer) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-6">
-        <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-red-700 to-red-500 border border-red-400/40 text-white flex items-center justify-center text-3xl font-black shadow-xl shadow-red-950">
-          <User className="w-10 h-10" />
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+        <div className="app-card p-7 sm:p-10 text-center space-y-5">
+          <div className="w-16 h-16 mx-auto rounded-full bg-[var(--accent)] text-white flex items-center justify-center">
+            <User className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink)]">
+              Account &amp; orders
+            </h1>
+            <p className="text-sm text-[var(--ink-muted)] max-w-md mx-auto">
+              Sign in to track live 3D print orders, courier shipments, invoices, and custom quotes.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="w-full sm:w-auto min-h-[48px] px-7 rounded-full app-pill-accent text-sm font-semibold"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal("register")}
+              className="w-full sm:w-auto min-h-[48px] px-7 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-sm font-semibold"
+            >
+              Create account
+            </button>
+          </div>
         </div>
-        <div className="space-y-2">
-          <h1 className="text-3xl font-black text-white">Customer Account & Orders</h1>
-          <p className="text-sm text-zinc-400 max-w-md mx-auto">
-            Sign in to track live 3D printing orders, dispatch courier tracking, official tax invoices, and manage your delivery addresses.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-          <button
-            onClick={() => openAuthModal("login")}
-            className="w-full sm:w-auto px-8 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider glow-crimson transition-all"
-          >
-            Sign In to Your Account
-          </button>
-          <button
-            onClick={() => openAuthModal("register")}
-            className="w-full sm:w-auto px-8 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold uppercase tracking-wider transition-all"
-          >
-            Create New Account
-          </button>
-        </div>
+
+        {/* Saved items remain accessible locally */}
+        {activeTab === "wishlist" && (
+          <div className="space-y-3">
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              Saved items ({wishlistedProducts.length})
+            </h2>
+            {wishlistedProducts.length === 0 ? (
+              <div className="app-card p-8 text-center space-y-3">
+                <Heart className="w-7 h-7 text-[var(--ink-muted)] mx-auto" />
+                <p className="text-sm font-semibold text-[var(--ink)]">No saved items yet</p>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Tap the heart icon on any product to save it here.
+                </p>
+                <Link
+                  href="/products"
+                  className="inline-flex min-h-[44px] items-center px-5 rounded-full app-pill-accent text-xs font-semibold"
+                >
+                  Browse shop
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {wishlistedProducts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="app-card p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <Link
+                      href={`/products/${p.slug}`}
+                      className="flex items-center gap-3 min-w-0 flex-1"
+                    >
+                      <div className="relative w-14 h-14 rounded-[14px] overflow-hidden bg-[var(--bg-input)] shrink-0">
+                        <Image
+                          src={p.images?.[0]?.url || "/logo-icon.png"}
+                          alt={p.name}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--ink)] truncate">
+                          {p.name}
+                        </p>
+                        <p className="text-xs text-[var(--ink-muted)]">
+                          {p.material} • {formatCurrency(p.salePrice ?? p.price)}
+                        </p>
+                      </div>
+                    </Link>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => addItem(p, 1)}
+                        className="min-h-[44px] px-4 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleWishlist(p.id)}
+                        aria-label={`Remove ${p.name} from saved`}
+                        className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:text-[#B42318] flex items-center justify-center"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -152,236 +267,202 @@ export default function AccountDashboardPage() {
         .slice(0, 2)
         .join("")
         .toUpperCase()
-    : "VS";
+    : "PX";
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      {/* Header Profile Summary */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-zinc-900/60 border border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-red-700 to-red-500 border border-red-400/40 text-white flex items-center justify-center text-xl font-black shadow-lg shadow-red-950">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      {/* Header Summary Card */}
+      <div className="app-card p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-14 h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center text-lg font-bold shrink-0">
             {initials}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-black text-white">{customer?.name}</h1>
-              <span className="px-2 py-0.5 rounded text-[10px] uppercase font-bold bg-red-950 text-red-400 border border-red-800/40">
-                {customer?.customerCode || "Verified Maker"}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)] truncate">
+                {customer?.name}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--tile-pink)] text-[var(--ink)]">
+                {customer?.customerCode || "Verified"}
               </span>
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
               {customer?.email} • {customer?.city || "India"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/custom-print"
-            className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider glow-crimson flex items-center gap-1.5"
+            className="min-h-[44px] px-4 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Layers className="w-4 h-4" />
-            <span>New 3D Request</span>
+            <span>New custom print</span>
           </Link>
           <button
+            type="button"
             onClick={() => logout()}
-            className="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            title="Sign Out"
+            className="min-h-[44px] px-4 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--bg-subtle)]"
           >
-            <LogOut className="w-4 h-4 text-zinc-400" />
-            <span>Sign Out</span>
+            <LogOut className="w-4 h-4" />
+            <span>Sign out</span>
           </button>
         </div>
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-zinc-800 pb-1 overflow-x-auto">
-        <button
-          onClick={() => setActiveTab("orders")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === "orders"
-              ? "border-red-500 text-white bg-zinc-900/50"
-              : "border-transparent text-zinc-400 hover:text-white"
-          }`}
-        >
-          <Package className="w-4 h-4 text-red-500" />
-          <span>My Orders ({orders.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("profile")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === "profile"
-              ? "border-red-500 text-white bg-zinc-900/50"
-              : "border-transparent text-zinc-400 hover:text-white"
-          }`}
-        >
-          <User className="w-4 h-4 text-red-500" />
-          <span>Profile & Addresses</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("quotes")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === "quotes"
-              ? "border-red-500 text-white bg-zinc-900/50"
-              : "border-transparent text-zinc-400 hover:text-white"
-          }`}
-        >
-          <Layers className="w-4 h-4 text-red-500" />
-          <span>Custom 3D Quotes ({customRequests.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("wishlist")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === "wishlist"
-              ? "border-red-500 text-white bg-zinc-900/50"
-              : "border-transparent text-zinc-400 hover:text-white"
-          }`}
-        >
-          <Heart className="w-4 h-4 text-red-500" />
-          <span>Saved Wishlist ({wishlistedProducts.length})</span>
-        </button>
+      {/* Pill Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {[
+          { id: "orders" as const, label: `Orders (${orders.length})`, icon: Package },
+          { id: "quotes" as const, label: `Quotes (${customRequests.length})`, icon: Layers },
+          { id: "wishlist" as const, label: `Saved (${wishlistedProducts.length})`, icon: Heart },
+          { id: "profile" as const, label: "Profile", icon: User },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap inline-flex items-center gap-2 transition-colors ${
+                active
+                  ? "bg-[var(--accent)] text-white"
+                  : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)]"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* TAB 1: ORDERS */}
+      {/* TAB 1: ORDERS (Clean List Rows) */}
       {activeTab === "orders" && (
         <div className="space-y-4">
           {loadingOrders ? (
-            <div className="p-12 text-center text-zinc-500 text-xs">
-              Loading verified orders from PrintX Studio database...
+            <div className="app-card p-10 text-center text-xs text-[var(--ink-muted)]">
+              Loading orders...
             </div>
           ) : orders.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-zinc-900/30 border border-zinc-800 text-center space-y-3">
-              <Package className="w-10 h-10 text-zinc-600 mx-auto" />
-              <h3 className="text-base font-bold text-white">No orders placed yet</h3>
-              <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-                Explore our ready-made 3D printed catalog or upload your custom CAD files.
+            <div className="app-card p-10 text-center space-y-3">
+              <Package className="w-8 h-8 text-[var(--ink-muted)] mx-auto" />
+              <h3 className="text-base font-bold text-[var(--ink)]">No orders placed yet</h3>
+              <p className="text-xs text-[var(--ink-muted)] max-w-xs mx-auto">
+                Explore ready-made 3D prints or upload your custom CAD design.
               </p>
               <Link
                 href="/products"
-                className="inline-block px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold uppercase tracking-wider"
+                className="inline-flex min-h-[44px] items-center px-5 rounded-full app-pill-accent text-xs font-semibold"
               >
-                Shop Catalog
+                Shop catalog
               </Link>
             </div>
           ) : (
             orders.map((order) => {
               const liveShipment = order.shipments?.[0];
-              const isShipped =
-                order.shippingStatus === "SHIPPED" ||
-                order.shippingStatus === "IN_TRANSIT" ||
-                order.shippingStatus === "DELIVERED" ||
-                liveShipment?.status === "SHIPPED" ||
-                liveShipment?.status === "IN_TRANSIT" ||
-                liveShipment?.status === "DELIVERED";
-              const isDelivered =
-                order.shippingStatus === "DELIVERED" || liveShipment?.status === "DELIVERED";
-
               return (
                 <div
                   key={order.id || order.orderNumber}
-                  className="p-6 rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-6 hover:border-zinc-700 transition-colors"
+                  className="app-card p-5 sm:p-6 space-y-4"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-sm text-white">
+                  {/* Top Row */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-bold text-sm text-[var(--ink)]">
                           {order.orderNumber}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-950 text-red-400 border border-red-800/40">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent)] text-white">
                           {liveShipment?.status || order.shippingStatus || order.overallStatus}
                         </span>
                       </div>
-                      <span className="text-xs text-zinc-500">
-                        Ordered on {formatDate(order.orderDate || order.createdAt)}
-                      </span>
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        Ordered {formatDate(order.orderDate || order.createdAt)}
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className="text-base font-black text-white">
+                      <span className="text-base font-bold text-[var(--ink)]">
                         {formatCurrency(order.totalAmount)}
                       </span>
                       <Link
                         href={`/api/invoice/${order.orderNumber}`}
                         target="_blank"
-                        className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-red-400 border border-red-900/40 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                        title="View Official Tax Invoice"
+                        className="min-h-[44px] px-3.5 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--bg-subtle)]"
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span>View Tax Invoice</span>
+                        <span>Invoice</span>
                       </Link>
                     </div>
                   </div>
 
-                  {/* Live Shipping & Dispatch Notification */}
+                  {/* Shipment Row */}
                   {liveShipment && (
-                    <div className="p-4 rounded-xl bg-gradient-to-r from-red-950/30 via-zinc-900 to-zinc-900 border border-red-500/30 space-y-2">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Truck className="w-4 h-4 text-red-400" />
-                          <span className="text-xs font-bold text-white">
-                            Dispatched via {liveShipment.courierName || "Delhivery Express"}
+                    <div className="p-3.5 rounded-[16px] bg-[var(--tile-blue)]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Truck className="w-4 h-4 text-[var(--ink)] shrink-0" />
+                        <span className="font-semibold text-[var(--ink)]">
+                          {liveShipment.courierName || "Express courier"}
+                        </span>
+                        {liveShipment.trackingNumber && (
+                          <span className="font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--ink)]">
+                            {liveShipment.trackingNumber}
                           </span>
-                          {liveShipment.trackingNumber && (
-                            <span className="font-mono text-xs text-zinc-400 bg-zinc-950 px-2 py-0.5 rounded border border-zinc-800">
-                              AWB: {liveShipment.trackingNumber}
-                            </span>
-                          )}
-                        </div>
-                        {liveShipment.trackingUrl && (
-                          <a
-                            href={liveShipment.trackingUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1"
-                          >
-                            <span>Track Consignment</span>
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
                         )}
                       </div>
-                      {liveShipment.notes && (
-                        <p className="text-[11px] text-zinc-400">
-                          Dispatch Note: {liveShipment.notes}
-                        </p>
+                      {liveShipment.trackingUrl && (
+                        <a
+                          href={liveShipment.trackingUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-[var(--ink)] underline inline-flex items-center gap-1"
+                        >
+                          <span>Track</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
                       )}
                     </div>
                   )}
 
-                  {/* Items in order */}
-                  <div className="space-y-3">
+                  {/* Order Item Rows */}
+                  <div className="divide-y divide-[var(--border-subtle)]">
                     {order.items?.map((item: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-3">
-                          <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800 shrink-0">
+                      <div
+                        key={idx}
+                        className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative w-12 h-12 rounded-[12px] overflow-hidden bg-[var(--bg-input)] shrink-0">
                             <Image
                               src={
                                 item.product?.imageUrl ||
                                 item.product?.images?.[0]?.url ||
-                                "/logo-icon.svg"
+                                "/logo-icon.png"
                               }
                               alt={item.name}
                               fill
                               className="object-cover"
                             />
                           </div>
-                          <div>
-                            <p className="font-semibold text-white">{item.name}</p>
-                            <p className="text-zinc-500 text-[11px]">
-                              Qty: {item.quantity} • {item.description || item.sku || "Standard"}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[var(--ink)] truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[var(--ink-muted)]">
+                              Qty {item.quantity} • {item.description || item.sku || "Standard"}
                             </p>
                           </div>
                         </div>
-                        <span className="font-semibold text-zinc-300">
+                        <span className="font-semibold text-[var(--ink)] shrink-0">
                           {formatCurrency((item.unitPrice || 0) * item.quantity)}
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  {/* Interactive Order Pipeline with Moving Truck & Logistics Flowchart */}
                   <OrderTrackingPipeline order={order} shipment={liveShipment} />
                 </div>
               );
@@ -390,294 +471,83 @@ export default function AccountDashboardPage() {
         </div>
       )}
 
-      {/* TAB 2: PROFILE & ADDRESSES */}
-      {activeTab === "profile" && (
-        <div className="space-y-6">
-          {profileSuccess && (
-            <div className="p-4 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex items-center gap-2 text-xs text-emerald-300">
-              <Check className="w-4 h-4 text-emerald-400" />
-              <span>{profileSuccess}</span>
-            </div>
-          )}
-
-          {profileError && (
-            <div className="p-4 rounded-xl bg-red-950/50 border border-red-500/40 flex items-center gap-2 text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 text-red-400" />
-              <span>{profileError}</span>
-            </div>
-          )}
-
-          <div className="p-6 sm:p-8 rounded-3xl bg-zinc-900/40 border border-zinc-800 space-y-6">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
-              <div>
-                <h3 className="text-base font-bold text-white">Account & Delivery Coordinates</h3>
-                <p className="text-xs text-zinc-400">
-                  Changes made here update your PrintX BOS customer profile across our manufacturing studio.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsEditingProfile(!isEditingProfile)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-red-400" />
-                <span>{isEditingProfile ? "Cancel" : "Edit Details"}</span>
-              </button>
-            </div>
-
-            {isEditingProfile ? (
-              <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                      Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={profileForm.name}
-                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                      Phone Number
-                    </label>
-                    <input
-                      type="tel"
-                      value={profileForm.phone}
-                      onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                      placeholder="+91 98765 43210"
-                      className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                      Company / Organization (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={profileForm.company}
-                      onChange={(e) => setProfileForm({ ...profileForm, company: e.target.value })}
-                      placeholder="e.g. Maker Lab Inc."
-                      className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
-                      Email Address (Read-only)
-                    </label>
-                    <input
-                      type="email"
-                      disabled
-                      value={customer?.email}
-                      className="w-full px-4 py-2.5 rounded-xl bg-zinc-950/50 border border-zinc-800/60 text-zinc-500 cursor-not-allowed"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase">
-                    Default Shipping Street Address
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.address}
-                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-                    placeholder="Street, Building, Unit Number"
-                    className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <input
-                      type="text"
-                      value={profileForm.city}
-                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
-                      placeholder="City"
-                      className="px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                    />
-                    <input
-                      type="text"
-                      value={profileForm.state}
-                      onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value })}
-                      placeholder="State"
-                      className="px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                    />
-                    <input
-                      type="text"
-                      value={profileForm.pincode}
-                      onChange={(e) => setProfileForm({ ...profileForm, pincode: e.target.value })}
-                      placeholder="PIN Code"
-                      className="px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingProfile(false)}
-                    className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={profileSaving}
-                    className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold uppercase tracking-wider glow-crimson disabled:opacity-50"
-                  >
-                    {profileSaving ? "Saving..." : "Save Coordinates"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                <div className="p-5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
-                  <span className="text-zinc-500 text-[10px] uppercase font-bold tracking-wider block">
-                    Contact & Identification
-                  </span>
-                  <div className="space-y-2">
-                    <p className="flex items-center gap-2 text-zinc-300">
-                      <User className="w-4 h-4 text-red-500 shrink-0" />
-                      <span className="text-white font-semibold">{customer?.name}</span>
-                    </p>
-                    <p className="flex items-center gap-2 text-zinc-300">
-                      <Mail className="w-4 h-4 text-red-500 shrink-0" />
-                      <span>{customer?.email}</span>
-                    </p>
-                    <p className="flex items-center gap-2 text-zinc-300">
-                      <Phone className="w-4 h-4 text-red-500 shrink-0" />
-                      <span>{customer?.phone || "No phone registered"}</span>
-                    </p>
-                    {customer?.company && (
-                      <p className="flex items-center gap-2 text-zinc-300">
-                        <Building className="w-4 h-4 text-red-500 shrink-0" />
-                        <span>{customer?.company}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
-                  <span className="text-zinc-500 text-[10px] uppercase font-bold tracking-wider block">
-                    Primary Shipping Address
-                  </span>
-                  <div className="space-y-1.5 text-zinc-300">
-                    <p className="flex items-start gap-2">
-                      <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-                      <span>
-                        {customer?.address || "No street address saved yet"}
-                        <br />
-                        {customer?.city || "Bengaluru"}, {customer?.state || "Karnataka"}{" "}
-                        {customer?.pincode ? `- ${customer?.pincode}` : ""}
-                        <br />
-                        India
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: CUSTOM QUOTES */}
+      {/* TAB 2: CUSTOM QUOTES (Clean List Rows) */}
       {activeTab === "quotes" && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {customRequests.map((req) => (
-            <div
-              key={req.id}
-              className="p-6 rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-6 hover:border-zinc-700 transition-colors"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+            <div key={req.id} className="app-card p-5 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
                 <div>
-                  <div className="flex items-center gap-2.5">
-                    <h3 className="text-base font-bold text-white">{req.projectTitle}</h3>
-                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-red-950 text-red-400 border border-red-800/40">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-bold text-[var(--ink)]">
+                      {req.projectTitle}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--tile-lilac)] text-[var(--ink)]">
                       {req.status}
                     </span>
                   </div>
-                  <div className="text-xs text-zinc-500 font-mono mt-0.5">
-                    Ref: {req.requestNumber} • Created {formatDate(req.createdAt)}
-                  </div>
+                  <p className="text-xs text-[var(--ink-muted)] font-mono mt-0.5">
+                    {req.requestNumber} • {formatDate(req.createdAt)}
+                  </p>
                 </div>
 
                 {req.quote && (
-                  <div className="text-right">
-                    <span className="text-xs text-zinc-400 block">Quoted Manufacturing Total:</span>
-                    <span className="text-xl font-black text-red-400">
+                  <div className="sm:text-right">
+                    <span className="text-[11px] text-[var(--ink-muted)] block">
+                      Quoted total
+                    </span>
+                    <span className="text-lg font-bold text-[var(--ink)]">
                       {formatCurrency(req.quote.totalAmount)}
                     </span>
                   </div>
                 )}
               </div>
 
-              {/* Requirements & Files */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                  <span className="text-zinc-500 text-[10px] uppercase font-bold">Specs</span>
-                  <p className="text-zinc-200">
-                    {req.preferredMaterial} ({req.finish || "Standard"})
-                  </p>
-                  <p className="text-zinc-400">
-                    Color: {req.preferredColor || "Default"} • Qty: {req.quantity}
-                  </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
+                  <span className="text-[var(--ink-muted)] block">Material &amp; finish</span>
+                  <strong className="text-[var(--ink)] block">
+                    {req.preferredMaterial}
+                  </strong>
+                  <span className="text-[var(--ink-muted)]">
+                    {req.preferredColor || "Default"} • Qty {req.quantity}
+                  </span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                  <span className="text-zinc-500 text-[10px] uppercase font-bold">
-                    Attached CAD Files
-                  </span>
-                  <div className="space-y-1">
-                    {req.files?.map((f: any, i: number) => (
-                      <p key={i} className="text-zinc-200 truncate flex items-center gap-1">
-                        <Layers className="w-3 h-3 text-red-500 shrink-0" />
-                        <span>{f.filename}</span>
-                      </p>
-                    ))}
-                  </div>
+                <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
+                  <span className="text-[var(--ink-muted)] block">CAD files</span>
+                  {req.files?.map((f: any, i: number) => (
+                    <p key={i} className="font-semibold text-[var(--ink)] truncate">
+                      {f.filename}
+                    </p>
+                  ))}
                 </div>
 
-                <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                  <span className="text-zinc-500 text-[10px] uppercase font-bold">
-                    Production Lead Time
-                  </span>
-                  <p className="text-white font-semibold">
-                    {req.quote?.productionTimeDays || 3} Business Days
-                  </p>
-                  <p className="text-zinc-500 text-[11px]">Optical Caliper QC Included</p>
+                <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
+                  <span className="text-[var(--ink-muted)] block">Lead time</span>
+                  <strong className="text-[var(--ink)] block">
+                    {req.quote?.productionTimeDays || 3} business days
+                  </strong>
+                  <span className="text-[var(--ink-muted)]">Optical QC included</span>
                 </div>
               </div>
 
               {req.quote && (
-                <div className="p-4 rounded-xl bg-gradient-to-r from-red-950/40 via-zinc-900 to-red-950/40 border border-red-500/30 space-y-3">
-                  <div className="flex items-start gap-2">
-                    <Sparkles className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="text-xs font-bold text-white block">
-                        Studio Engineering Slicing Note:
-                      </span>
-                      <p className="text-xs text-zinc-300 mt-1">{req.quote.adminMessage}</p>
-                    </div>
+                <div className="p-4 rounded-[16px] bg-[var(--bg-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-[var(--ink)]">
+                      Studio note: {req.quote.adminMessage}
+                    </p>
+                    <p className="text-[var(--ink-muted)]">
+                      Valid until {formatDate(req.quote.validUntil)}
+                    </p>
                   </div>
-
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-zinc-800/80">
-                    <span className="text-xs text-zinc-400">
-                      Quote valid until:{" "}
-                      <strong className="text-zinc-200">{formatDate(req.quote.validUntil)}</strong>
-                    </span>
-
-                    <Link
-                      href={`/checkout?quoteId=${req.quote.id}&amount=${req.quote.totalAmount}`}
-                      className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider glow-crimson text-center"
-                    >
-                      Accept Quote & Begin Production
-                    </Link>
-                  </div>
+                  <Link
+                    href={`/checkout?quoteId=${req.quote.id}&amount=${req.quote.totalAmount}`}
+                    className="min-h-[44px] px-5 rounded-full app-pill-accent font-semibold inline-flex items-center justify-center shrink-0"
+                  >
+                    Accept quote
+                  </Link>
                 </div>
               )}
             </div>
@@ -685,55 +555,276 @@ export default function AccountDashboardPage() {
         </div>
       )}
 
-      {/* TAB 4: WISHLIST */}
+      {/* TAB 3: SAVED WISHLIST (Clean List Rows) */}
       {activeTab === "wishlist" && (
-        <div>
+        <div className="space-y-3">
           {wishlistedProducts.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-zinc-900/30 border border-zinc-800 text-center space-y-3">
-              <Heart className="w-10 h-10 text-zinc-600 mx-auto" />
-              <h3 className="text-base font-bold text-white">Your wishlist is empty</h3>
-              <p className="text-xs text-zinc-400">Save designs you love to inspect or purchase later.</p>
+            <div className="app-card p-10 text-center space-y-3">
+              <Heart className="w-8 h-8 text-[var(--ink-muted)] mx-auto" />
+              <h3 className="text-base font-bold text-[var(--ink)]">No saved items yet</h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Save 3D designs you like to inspect or order later.
+              </p>
               <Link
                 href="/products"
-                className="inline-block px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold uppercase tracking-wider"
+                className="inline-flex min-h-[44px] items-center px-5 rounded-full app-pill-accent text-xs font-semibold"
               >
-                Explore Products
+                Explore products
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {wishlistedProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="p-4 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-3"
+            wishlistedProducts.map((p) => (
+              <div
+                key={p.id}
+                className="app-card p-3.5 sm:p-4 flex items-center justify-between gap-3"
+              >
+                <Link
+                  href={`/products/${p.slug}`}
+                  className="flex items-center gap-3.5 min-w-0 flex-1"
                 >
-                  <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-950">
+                  <div className="relative w-16 h-16 rounded-[16px] overflow-hidden bg-[var(--bg-input)] shrink-0">
                     <Image
-                      src={p.images?.[0]?.url || (p as any).imageUrl || "/logo-icon.svg"}
+                      src={p.images?.[0]?.url || p.imageUrl || "/logo-icon.png"}
                       alt={p.name}
                       fill
                       className="object-cover"
                     />
                   </div>
-                  <h4 className="text-sm font-bold text-white truncate">{p.name}</h4>
-                  <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
-                    <span className="text-sm font-bold text-white">
-                      {formatCurrency(p.salePrice ?? p.price)}
-                    </span>
-                    <button
-                      onClick={() => addItem(p, 1)}
-                      className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold flex items-center gap-1"
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Move to Cart</span>
-                    </button>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--ink)] truncate">{p.name}</p>
+                    <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                      {p.material} •{" "}
+                      <strong className="text-[var(--ink)]">
+                        {formatCurrency(p.salePrice ?? p.price)}
+                      </strong>
+                    </p>
                   </div>
+                </Link>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => addItem(p, 1)}
+                    className="min-h-[44px] px-4 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Move to cart</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(p.id)}
+                    aria-label={`Remove ${p.name} from saved`}
+                    className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:text-[#B42318] flex items-center justify-center"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))
           )}
         </div>
       )}
+
+      {/* TAB 4: PROFILE & ADDRESSES */}
+      {activeTab === "profile" && (
+        <div className="space-y-4">
+          {profileSuccess && (
+            <div className="p-3.5 rounded-[14px] bg-[#E3F2E9] text-[#1E6B45] text-xs font-medium flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{profileSuccess}</span>
+            </div>
+          )}
+
+          {profileError && (
+            <div className="p-3.5 rounded-[14px] bg-[#FDECEC] text-[#B42318] text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{profileError}</span>
+            </div>
+          )}
+
+          <div className="app-card p-5 sm:p-7 space-y-5">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--ink)]">
+                  Profile &amp; delivery address
+                </h2>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Synced directly with your PrintX BOS customer record.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditingProfile(!isEditingProfile)}
+                className="min-h-[44px] px-4 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{isEditingProfile ? "Cancel" : "Edit"}</span>
+              </button>
+            </div>
+
+            {isEditingProfile ? (
+              <form onSubmit={handleSaveProfile} className="space-y-4 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                      Full name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={profileForm.name}
+                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                      className="app-input w-full h-11 px-3.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                      Phone number
+                    </label>
+                    <input
+                      type="tel"
+                      value={profileForm.phone}
+                      onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                      placeholder="+91 98765 43210"
+                      className="app-input w-full h-11 px-3.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                      Company (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={profileForm.company}
+                      onChange={(e) => setProfileForm({ ...profileForm, company: e.target.value })}
+                      className="app-input w-full h-11 px-3.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                      Email address
+                    </label>
+                    <input
+                      type="email"
+                      disabled
+                      value={customer?.email}
+                      className="app-input w-full h-11 px-3.5 opacity-60 cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="block text-xs font-semibold text-[var(--ink)]">
+                    Shipping address
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.address}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                    placeholder="Street, building, unit"
+                    className="app-input w-full h-11 px-3.5"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input
+                      type="text"
+                      value={profileForm.city}
+                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                      placeholder="City"
+                      className="app-input h-11 px-3.5"
+                    />
+                    <input
+                      type="text"
+                      value={profileForm.state}
+                      onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value })}
+                      placeholder="State"
+                      className="app-input h-11 px-3.5"
+                    />
+                    <input
+                      type="text"
+                      value={profileForm.pincode}
+                      onChange={(e) => setProfileForm({ ...profileForm, pincode: e.target.value })}
+                      placeholder="PIN code"
+                      className="app-input h-11 px-3.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingProfile(false)}
+                    className="min-h-[44px] px-4 rounded-full bg-[var(--bg-canvas)] text-[var(--ink)] text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={profileSaving}
+                    className="min-h-[44px] px-5 rounded-full app-pill-accent text-xs font-semibold disabled:opacity-50"
+                  >
+                    {profileSaving ? "Saving..." : "Save changes"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="p-4 rounded-[18px] bg-[var(--bg-canvas)] space-y-2.5">
+                  <span className="text-[var(--ink-muted)] font-semibold block">Contact</span>
+                  <p className="flex items-center gap-2 text-[var(--ink)] font-semibold">
+                    <User className="w-4 h-4 shrink-0" />
+                    <span>{customer?.name}</span>
+                  </p>
+                  <p className="flex items-center gap-2 text-[var(--ink-muted)]">
+                    <Mail className="w-4 h-4 shrink-0 text-[var(--ink)]" />
+                    <span>{customer?.email}</span>
+                  </p>
+                  <p className="flex items-center gap-2 text-[var(--ink-muted)]">
+                    <Phone className="w-4 h-4 shrink-0 text-[var(--ink)]" />
+                    <span>{customer?.phone || "No phone saved"}</span>
+                  </p>
+                  {customer?.company && (
+                    <p className="flex items-center gap-2 text-[var(--ink-muted)]">
+                      <Building className="w-4 h-4 shrink-0 text-[var(--ink)]" />
+                      <span>{customer?.company}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-[18px] bg-[var(--bg-canvas)] space-y-2.5">
+                  <span className="text-[var(--ink-muted)] font-semibold block">
+                    Shipping address
+                  </span>
+                  <p className="flex items-start gap-2 text-[var(--ink)] leading-relaxed">
+                    <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      {customer?.address || "No street address saved yet"}
+                      <br />
+                      {customer?.city || "Bengaluru"}, {customer?.state || "Karnataka"}{" "}
+                      {customer?.pincode ? `- ${customer?.pincode}` : ""}
+                      <br />
+                      India
+                    </span>
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function AccountDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-[var(--ink-muted)]">
+          Loading account...
+        </div>
+      }
+    >
+      <AccountDashboardContent />
+    </Suspense>
   );
 }
