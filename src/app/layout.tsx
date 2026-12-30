@@ -54,11 +54,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/logo-icon.png?v=3", type: "image/png" },
-      { url: "/favicon.ico?v=3" },
+      { url: "/favicon.ico?v=4", sizes: "any" },
+      { url: "/logo-icon.png?v=4", type: "image/png" },
     ],
-    shortcut: "/logo-icon.png?v=3",
-    apple: "/logo-icon.png?v=3",
+    shortcut: "/favicon.ico?v=4",
+    apple: "/logo-icon.png?v=4",
   },
 };
 
@@ -70,9 +70,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <link rel="icon" type="image/png" href="/logo-icon.png?v=3" />
-        <link rel="shortcut icon" href="/logo-icon.png?v=3" />
-        <link rel="apple-touch-icon" href="/logo-icon.png?v=3" />
+        <link rel="icon" href="/favicon.ico?v=4" sizes="any" />
+        <link rel="icon" type="image/png" href="/logo-icon.png?v=4" />
+        <link rel="shortcut icon" href="/favicon.ico?v=4" />
+        <link rel="apple-touch-icon" href="/logo-icon.png?v=4" />
       </head>
       <body
         className={`${urbanist.className} bg-[var(--bg-canvas)] text-[var(--ink)] min-h-screen flex flex-col antialiased selection:bg-[var(--accent)] selection:text-white`}

@@ -16,6 +16,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const [isAdded, setIsAdded] = useState(false);
+  const [imgBroken, setImgBroken] = useState(false);
 
   const discountPercent = product.salePrice
     ? Math.round(((product.price - product.salePrice) / product.price) * 100)
@@ -42,10 +43,12 @@ export default function ProductCard({ product }: ProductCardProps) {
       <div className="relative aspect-square w-full rounded-[18px] overflow-hidden bg-[var(--bg-input)]">
         <Link href={`/products/${product.slug}`} className="block w-full h-full">
           <Image
-            src={product.images[0]?.url || "/logo-icon.png"}
+            src={!imgBroken && product.images[0]?.url ? product.images[0].url : "/logo-icon.png"}
             alt={product.name}
             fill
             sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 20vw"
+            referrerPolicy="no-referrer"
+            onError={() => setImgBroken(true)}
             className="object-cover transition-transform duration-300 hover:scale-105"
           />
         </Link>

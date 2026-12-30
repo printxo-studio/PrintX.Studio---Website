@@ -387,6 +387,7 @@ export default function CheckoutPage() {
                         src={item.product.images[0]?.url || "/logo-icon.png"}
                         alt={item.product.name}
                         fill
+                        referrerPolicy="no-referrer"
                         className="object-cover"
                       />
                     </div>

@@ -178,74 +178,75 @@ function ProductCatalogContent() {
         </Link>
       </div>
 
-      {/* Search + Sort + Filter Trigger */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <div className="relative w-full sm:flex-1">
-          <Search
-            className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            strokeWidth={1.75}
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products, filament, or keywords..."
-            aria-label="Search catalog"
-            className="app-input w-full h-11 pl-10 pr-10 text-sm"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2.5 justify-between sm:justify-end">
-          <div className="relative flex-1 sm:flex-initial">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              aria-label="Sort products"
-              className="app-input w-full sm:w-auto h-11 pl-3.5 pr-8 text-xs font-semibold appearance-none cursor-pointer"
-            >
-              <option value="featured">Featured</option>
-              <option value="price-asc">Price: Low to high</option>
-              <option value="price-desc">Price: High to low</option>
-              <option value="rating">Top rated</option>
-            </select>
-            <ArrowUpDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      {/* Unified Filter Card */}
+      <div className="app-card p-3.5 sm:p-5 space-y-3">
+        {/* Search + Sort + Advanced Filter Trigger */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative w-full sm:flex-1">
+            <Search
+              className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={1.75}
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products, filament, or keywords..."
+              aria-label="Search catalog"
+              className="app-input w-full h-11 pl-10 pr-10 text-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsFiltersOpen(!isFiltersOpen)}
-            className={`min-h-[44px] px-4 rounded-[14px] border text-xs font-semibold flex items-center gap-2 transition-colors ${
-              isFiltersOpen
-                ? "bg-[var(--accent)] text-white border-[var(--accent)]"
-                : "bg-[var(--bg-surface)] text-[var(--ink)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
-            }`}
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>Filters</span>
-          </button>
-        </div>
-      </div>
+          <div className="flex items-center gap-2.5 justify-between sm:justify-end">
+            <div className="relative flex-1 sm:flex-initial">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                aria-label="Sort products"
+                className="app-input w-full sm:w-auto h-11 pl-3.5 pr-8 text-xs font-semibold appearance-none cursor-pointer"
+              >
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: Low to high</option>
+                <option value="price-desc">Price: High to low</option>
+                <option value="rating">Top rated</option>
+              </select>
+              <ArrowUpDown className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
 
-      {/* Horizontal Filter Chips (Categories + Materials) */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+              className={`min-h-[44px] px-4 rounded-[14px] border text-xs font-semibold flex items-center gap-2 transition-colors ${
+                isFiltersOpen
+                  ? "bg-[var(--accent)] text-white border-[var(--accent)]"
+                  : "bg-[var(--bg-canvas)] text-[var(--ink)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Filters</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Category Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
             onClick={() => setSelectedCategory("all")}
-            className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
               selectedCategory === "all"
                 ? "bg-[var(--accent)] text-white"
-                : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)]"
+                : "bg-[var(--bg-canvas)] text-[var(--ink)] border border-[var(--border-subtle)]"
             }`}
           >
             All ({publishedProducts.length})
@@ -255,10 +256,10 @@ function ProductCatalogContent() {
               key={cat.id}
               type="button"
               onClick={() => setSelectedCategory(cat.slug)}
-              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedCategory === cat.slug
                   ? "bg-[var(--accent)] text-white"
-                  : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)]"
+                  : "bg-[var(--bg-canvas)] text-[var(--ink)] border border-[var(--border-subtle)]"
               }`}
             >
               {cat.name}
@@ -266,12 +267,13 @@ function ProductCatalogContent() {
           ))}
         </div>
 
+        {/* Material Chips */}
         {allMaterials.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <button
               type="button"
               onClick={() => setSelectedMaterial("all")}
-              className={`min-h-[36px] px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`min-h-[34px] px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                 selectedMaterial === "all"
                   ? "bg-[var(--ink)] text-[var(--bg-surface)]"
                   : "bg-[var(--bg-subtle)] text-[var(--ink)]"
@@ -284,7 +286,7 @@ function ProductCatalogContent() {
                 key={mat}
                 type="button"
                 onClick={() => setSelectedMaterial(mat)}
-                className={`min-h-[36px] px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`min-h-[34px] px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                   selectedMaterial === mat
                     ? "bg-[var(--ink)] text-[var(--bg-surface)]"
                     : "bg-[var(--bg-subtle)] text-[var(--ink)]"
@@ -295,63 +297,63 @@ function ProductCatalogContent() {
             ))}
           </div>
         )}
-      </div>
 
-      {/* Expandable Filter Panel (Price Max + Stock) */}
-      {isFiltersOpen && (
-        <div className="app-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex-1 max-w-sm space-y-2">
-            <div className="flex justify-between text-xs font-semibold text-[var(--ink)]">
-              <span>Maximum price</span>
-              <span>₹{priceMax.toLocaleString("en-IN")}</span>
+        {/* Expandable Price & Stock Controls inside same card */}
+        {isFiltersOpen && (
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex-1 max-w-sm space-y-2">
+              <div className="flex justify-between text-xs font-semibold text-[var(--ink)]">
+                <span>Maximum price</span>
+                <span>₹{priceMax.toLocaleString("en-IN")}</span>
+              </div>
+              <input
+                type="range"
+                min={400}
+                max={maxCatalogPrice}
+                step={50}
+                value={Math.min(priceMax, maxCatalogPrice)}
+                onChange={(e) => setPriceMax(Number(e.target.value))}
+                className="w-full accent-[var(--accent)] cursor-pointer"
+              />
             </div>
-            <input
-              type="range"
-              min={400}
-              max={maxCatalogPrice}
-              step={50}
-              value={Math.min(priceMax, maxCatalogPrice)}
-              onChange={(e) => setPriceMax(Number(e.target.value))}
-              className="w-full accent-[var(--accent)] cursor-pointer"
-            />
+
+            <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--ink)] min-h-[40px]">
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(e) => setInStockOnly(e.target.checked)}
+                className="w-4 h-4 rounded accent-[var(--accent)]"
+              />
+              <span>In-stock ready to ship only</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="min-h-[40px] px-4 rounded-full bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 self-start sm:self-auto"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
           </div>
-
-          <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--ink)] min-h-[44px]">
-            <input
-              type="checkbox"
-              checked={inStockOnly}
-              onChange={(e) => setInStockOnly(e.target.checked)}
-              className="w-4 h-4 rounded accent-[var(--accent)]"
-            />
-            <span>In-stock ready to ship only</span>
-          </label>
-
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="min-h-[44px] px-4 rounded-full bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 self-start sm:self-auto"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset</span>
-          </button>
-        </div>
-      )}
-
-      {/* Results Count */}
-      <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-        <span>
-          Showing <strong className="text-[var(--ink)]">{filteredProducts.length}</strong>{" "}
-          {filteredProducts.length === 1 ? "product" : "products"}
-        </span>
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="font-semibold text-[var(--ink)] underline min-h-[44px] inline-flex items-center"
-          >
-            Clear filters
-          </button>
         )}
+
+        {/* Results Count & Clear inside same card */}
+        <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--ink-muted)]">
+          <span>
+            Showing <strong className="text-[var(--ink)]">{filteredProducts.length}</strong>{" "}
+            {filteredProducts.length === 1 ? "product" : "products"}
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="font-semibold text-[var(--ink)] underline inline-flex items-center"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Product Grid: 2 cols mobile, 4-5 cols desktop */}

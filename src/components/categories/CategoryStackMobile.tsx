@@ -72,16 +72,16 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
 
     const abs = Math.abs(offsetFromActive);
     const sign = offsetFromActive > 0 ? 1 : -1;
-    const angles = [0, 5.5, 10.5, 14];
-    const xShifts = [0, 18, 34, 46];
-    const scales = [1, 0.94, 0.88, 0.82];
+    const angles = [0, 5, 9.5, 13];
+    const xShifts = [0, 24, 42, 54];
+    const scales = [1, 0.93, 0.86, 0.8];
     const idx = Math.min(abs, 3);
 
     return {
-      transform: `translateX(${sign * xShifts[idx]}px) translateY(${idx * 4}px) rotate(${sign * angles[idx]}deg) scale(${scales[idx]})`,
+      transform: `translateX(${sign * xShifts[idx]}px) translateY(${idx * 5}px) rotate(${sign * angles[idx]}deg) scale(${scales[idx]})`,
       transformOrigin: "bottom center",
       zIndex: 30 - idx * 5,
-      opacity: idx >= 3 ? 0.5 : 1 - idx * 0.14,
+      opacity: idx >= 3 ? 0.45 : 1 - idx * 0.14,
     };
   };
 
@@ -94,10 +94,10 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
   };
 
   return (
-    <div className="lg:hidden space-y-3 overflow-hidden py-1">
-      {/* Stacked Deck (~70% of full portrait card footprint: ~132px x 176px) */}
+    <div className="lg:hidden space-y-3.5 overflow-hidden py-1">
+      {/* Stacked Deck (1.75x upscaled: 231px x 308px) */}
       <div
-        className="relative mx-auto w-full max-w-[300px] h-[196px] flex items-end justify-center select-none touch-pan-y"
+        className="relative mx-auto w-full max-w-[380px] h-[334px] flex items-end justify-center select-none touch-pan-y"
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
@@ -114,7 +114,7 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
               onClick={() => {
                 if (!isFront) setActiveIndex(idx);
               }}
-              className="absolute bottom-2 w-[132px] h-[176px] rounded-[18px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-lg transition-all duration-300 ease-out cursor-pointer"
+              className="absolute bottom-2.5 w-[231px] h-[308px] rounded-[24px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl transition-all duration-300 ease-out cursor-pointer"
             >
               <div className="relative w-full h-full">
                 {cat.image ? (
@@ -122,28 +122,29 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
                     src={cat.image}
                     alt={cat.name}
                     fill
-                    sizes="140px"
+                    sizes="240px"
+                    referrerPolicy="no-referrer"
                     className="object-cover"
                   />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-[#2B3036] via-[#171617] to-[#3a1620] flex items-center justify-center">
-                    <Layers className="w-8 h-8 text-white/40" />
+                    <Layers className="w-12 h-12 text-white/40" />
                   </div>
                 )}
 
                 <div className="absolute inset-0 bg-gradient-to-t from-[#171617]/90 via-[#171617]/25 to-transparent" />
 
-                <div className="absolute inset-x-0 bottom-0 p-2.5 space-y-1">
-                  <h3 className="text-xs font-bold text-white leading-tight line-clamp-2">
+                <div className="absolute inset-x-0 bottom-0 p-4 space-y-2">
+                  <h3 className="text-base font-bold text-white leading-tight line-clamp-2">
                     {cat.name}
                   </h3>
                   {isFront && (
                     <Link
                       href={`/products?category=${cat.slug}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent)] text-white text-[10px] font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-white text-xs font-semibold"
                     >
                       <span>Explore</span>
-                      <ArrowRight className="w-2.5 h-2.5" />
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   )}
                 </div>

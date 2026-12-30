@@ -132,6 +132,7 @@ export default function SwipeableSavedCard({
               src={product.images?.[0]?.url || product.imageUrl || "/logo-icon.png"}
               alt={product.name}
               fill
+              referrerPolicy="no-referrer"
               className="object-cover"
             />
           </div>

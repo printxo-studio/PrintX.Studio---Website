@@ -256,6 +256,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
                     alt={product.name}
                     fill
                     priority
+                    referrerPolicy="no-referrer"
                     className="object-cover"
                   />
                 </div>
@@ -295,6 +296,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
                         src={img.url}
                         alt={`Thumbnail ${idx + 1}`}
                         fill
+                        referrerPolicy="no-referrer"
                         className="object-cover"
                       />
                     </button>
