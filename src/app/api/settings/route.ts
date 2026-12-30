@@ -5,24 +5,46 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const setting = await prisma.setting.findUnique({
-      where: { key: "PRINTXO_SYSTEM_CONFIG" },
-    });
+    const [sysRow, storefrontRow, banners] = await Promise.all([
+      prisma.setting.findUnique({ where: { key: "PRINTXO_SYSTEM_CONFIG" } }),
+      prisma.setting.findUnique({ where: { key: "WEBSITE_STOREFRONT_CONFIG" } }),
+      prisma.websiteBanner.findMany({
+        where: { isActive: true },
+        orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
+      }),
+    ]);
 
-    let config = {
+    let config: any = {
       gstEnabled: false,
       gstin: "",
       companyName: "PrintX Studio",
+      whatsappUrl: process.env.NEXT_PUBLIC_WHATSAPP_URL || "",
+      instagramUrl: process.env.NEXT_PUBLIC_INSTAGRAM_URL || "",
+      facebookUrl: process.env.NEXT_PUBLIC_FACEBOOK_URL || "",
+      freeShippingThreshold: 1499,
+      standardShippingFee: 149,
+      priorityShippingExtra: 200,
     };
 
-    if (setting?.value) {
+    if (sysRow?.value) {
       try {
-        const parsed = JSON.parse(setting.value);
-        config = { ...config, ...parsed };
-      } catch (e) {}
+        config = { ...config, ...JSON.parse(sysRow.value) };
+      } catch {}
+    }
+    if (storefrontRow?.value) {
+      try {
+        const parsed = JSON.parse(storefrontRow.value);
+        config = {
+          ...config,
+          ...parsed,
+          whatsappUrl: parsed.whatsappUrl || config.whatsappUrl,
+          instagramUrl: parsed.instagramUrl || config.instagramUrl,
+          facebookUrl: parsed.facebookUrl || config.facebookUrl,
+        };
+      } catch {}
     }
 
-    return NextResponse.json({ success: true, settings: config });
+    return NextResponse.json({ success: true, settings: config, banners });
   } catch (error: any) {
     return NextResponse.json(
       { success: false, error: error.message, settings: { gstEnabled: false } },

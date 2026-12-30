@@ -89,6 +89,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCustomer(data.customer);
         try {
           localStorage.setItem("printxo_customer_profile", JSON.stringify(data.customer));
+          const localWish = JSON.parse(localStorage.getItem("printxo_wishlist_v1") || "[]");
+          if (Array.isArray(localWish) && localWish.length > 0) {
+            fetch("/api/wishlist", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ productId: localWish[0], productIds: localWish, action: "SYNC" }),
+            }).catch(() => {});
+          }
+          window.dispatchEvent(new CustomEvent("printxo-auth-changed"));
         } catch (e) {}
         setIsAuthModalOpen(false);
         return { success: true };
@@ -111,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCustomer(data.customer);
         try {
           localStorage.setItem("printxo_customer_profile", JSON.stringify(data.customer));
+          window.dispatchEvent(new CustomEvent("printxo-auth-changed"));
         } catch (e) {}
         setIsAuthModalOpen(false);
         return { success: true };

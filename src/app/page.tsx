@@ -21,6 +21,7 @@ import { INITIAL_CATEGORIES } from "@/lib/mock-data";
 import { useAuth } from "@/lib/auth-context";
 import ProductCard from "@/components/products/ProductCard";
 import CategoryZebraCard from "@/components/categories/CategoryZebraCard";
+import CategoryStackMobile from "@/components/categories/CategoryStackMobile";
 
 interface HomeReview {
   id: string;
@@ -64,6 +65,7 @@ export default function HomePage() {
   const router = useRouter();
   const { customer } = useAuth();
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>("all");
+  const [categories, setCategories] = useState<any[]>(INITIAL_CATEGORIES);
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,15 @@ export default function HomePage() {
   const [loadingReviews, setLoadingReviews] = useState(true);
 
   useEffect(() => {
+    fetch("/api/categories")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.categories && Array.isArray(d.categories) && d.categories.length > 0) {
+          setCategories(d.categories);
+        }
+      })
+      .catch(() => {});
+
     setLoading(true);
     setError(null);
     fetch("/api/products")
@@ -243,7 +254,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. Categories — Uiverse Portrait Cards */}
+      {/* 3. Categories — Stacked Mobile Cards (~70% size) & Desktop Portrait Cards */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)]">Categories</h2>
@@ -256,15 +267,16 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-2 lg:grid lg:grid-cols-5">
-          {INITIAL_CATEGORIES.map((cat) => (
+        <CategoryStackMobile categories={categories} />
+
+        <div className="hidden lg:grid lg:grid-cols-5 gap-4">
+          {categories.map((cat) => (
             <CategoryZebraCard
               key={cat.id}
               id={cat.id}
               name={cat.name}
               slug={cat.slug}
-              image={cat.image}
-              className="min-w-[172px] sm:min-w-[196px] lg:min-w-0 shrink-0"
+              image={cat.image || cat.imageUrl}
             />
           ))}
         </div>
@@ -289,13 +301,13 @@ export default function HomePage() {
             >
               All featured
             </button>
-            {INITIAL_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setActiveCategoryFilter(cat.id)}
+                onClick={() => setActiveCategoryFilter(cat.slug)}
                 className={`min-h-[44px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                  activeCategoryFilter === cat.id
+                  activeCategoryFilter === cat.slug
                     ? "bg-[var(--accent)] text-white"
                     : "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
                 }`}

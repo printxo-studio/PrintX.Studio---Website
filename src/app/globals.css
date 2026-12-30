@@ -261,3 +261,59 @@
     animation: none !important;
   }
 }
+
+/*
+ * From Uiverse.io by Itskrish01 - https://uiverse.io/Itskrish01/modern-mouse-31
+ * MIT License, Copyright (c) Itskrish01 (itsKrish01)
+ * Adapted for PrintX Studio responsive social media dock.
+ */
+.uiverse-social-dock {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(23, 22, 23, 0.1);
+  box-shadow: 0 12px 30px -8px rgba(23, 22, 23, 0.18);
+  border-radius: 22px;
+  padding: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.uiverse-social-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 14px -4px rgba(23, 22, 23, 0.25);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  overflow: hidden;
+}
+
+.uiverse-social-btn:hover,
+.uiverse-social-btn:focus-visible {
+  transform: translateY(-4px) scale(1.08);
+  box-shadow: 0 12px 22px -6px rgba(23, 22, 23, 0.35);
+}
+
+.uiverse-social-btn:active {
+  transform: translateY(-1px) scale(0.98);
+}
+
+.uiverse-social-whatsapp {
+  background: linear-gradient(135deg, #25d366 0%, #128c7e 100%);
+}
+
+.uiverse-social-instagram {
+  background: linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+}
+
+.uiverse-social-facebook {
+  background: linear-gradient(135deg, #1877f2 0%, #0c5dc7 100%);
+}

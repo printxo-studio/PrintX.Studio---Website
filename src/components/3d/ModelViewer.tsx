@@ -39,14 +39,18 @@ export default function ModelViewer({
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const meshRef = useRef<THREE.Mesh | null>(null);
-  const gridRef = useRef<THREE.GridHelper | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const rotatingRef = useRef(isRotating);
+
+  useEffect(() => {
+    rotatingRef.current = isRotating;
+  }, [isRotating]);
 
   const colors = [
     { name: "Crimson Red", hex: "#DC143C" },
     { name: "Obsidian Black", hex: "#171617" },
     { name: "Studio Slate", hex: "#4B5563" },
-    { name: "Off-White", hex: "#F5F5F5" },
+    { name: "Light Grey", hex: "#CBD5E1" },
     { name: "Cobalt Blue", hex: "#2563EB" },
   ];
 
@@ -88,23 +92,21 @@ export default function ModelViewer({
     setModelSpecs(specs);
     if (onModelLoaded) onModelLoaded(specs);
 
+    // Matte studio material with zero environment reflections
     const material = new THREE.MeshStandardMaterial({
       color: new THREE.Color(activeColor),
-      roughness: 0.35,
-      metalness: 0.25,
-      wireframe: wireframe,
+      roughness: 0.68,
+      metalness: 0.05,
+      envMapIntensity: 0,
+      wireframe,
     });
 
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(0, 0, 0);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
     scene.add(mesh);
     meshRef.current = mesh;
-
-    if (gridRef.current) {
-      gridRef.current.position.y = -size.y / 2;
-    }
 
     const maxDim = Math.max(size.x, size.y, size.z, 50);
     camera.position.set(maxDim * 0.9, maxDim * 0.7, maxDim * 1.5);
@@ -119,43 +121,42 @@ export default function ModelViewer({
 
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.background = new THREE.Color(0xf8f8f8);
+    scene.background = new THREE.Color(0xffffff);
+    scene.environment = null;
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 2000);
     camera.position.set(45, 35, 90);
     camera.lookAt(0, 0, 0);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setClearColor(0xffffff, 1);
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false;
     rendererRef.current = renderer;
 
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
+    // Balanced neutral white studio lighting for clear model visibility on #FFFFFF
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
     scene.add(ambientLight);
 
-    const mainLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    mainLight.position.set(80, 120, 80);
-    mainLight.castShadow = true;
-    scene.add(mainLight);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    keyLight.position.set(80, 120, 90);
+    keyLight.castShadow = false;
+    scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdc143c, 1.0);
-    rimLight.position.set(-80, 40, -60);
-    scene.add(rimLight);
-
-    const fillLight = new THREE.DirectionalLight(0x94a3b8, 0.6);
-    fillLight.position.set(0, -60, 40);
+    const fillLight = new THREE.DirectionalLight(0xf8fafc, 0.65);
+    fillLight.position.set(-80, 30, -60);
+    fillLight.castShadow = false;
     scene.add(fillLight);
 
-    const gridHelper = new THREE.GridHelper(160, 16, 0xdc143c, 0xdedee0);
-    gridHelper.position.y = -22;
-    scene.add(gridHelper);
-    gridRef.current = gridHelper;
+    const bottomFill = new THREE.DirectionalLight(0xf1f5f9, 0.45);
+    bottomFill.position.set(0, -80, 40);
+    bottomFill.castShadow = false;
+    scene.add(bottomFill);
 
     if (file && file.name.toLowerCase().endsWith(".stl")) {
       setIsLoadingModel(true);
@@ -186,25 +187,66 @@ export default function ModelViewer({
       setupGeometry(defaultGeometry, scene, camera);
     }
 
-    let isDragging = false;
+    let dragMode: "none" | "rotate" | "pan" = "none";
     let previousMousePosition = { x: 0, y: 0 };
 
     const onMouseDown = (e: MouseEvent) => {
-      isDragging = true;
+      dragMode = e.button === 2 || e.shiftKey ? "pan" : "rotate";
       previousMousePosition = { x: e.clientX, y: e.clientY };
     };
 
     const onMouseMove = (e: MouseEvent) => {
-      if (!isDragging || !meshRef.current) return;
+      if (dragMode === "none" || !meshRef.current) return;
       const deltaX = e.clientX - previousMousePosition.x;
       const deltaY = e.clientY - previousMousePosition.y;
-      meshRef.current.rotation.y += deltaX * 0.01;
-      meshRef.current.rotation.x += deltaY * 0.01;
+      if (dragMode === "rotate") {
+        meshRef.current.rotation.y += deltaX * 0.01;
+        meshRef.current.rotation.x += deltaY * 0.01;
+      } else if (dragMode === "pan" && cameraRef.current) {
+        cameraRef.current.position.x -= deltaX * 0.2;
+        cameraRef.current.position.y += deltaY * 0.2;
+      }
       previousMousePosition = { x: e.clientX, y: e.clientY };
     };
 
     const onMouseUp = () => {
-      isDragging = false;
+      dragMode = "none";
+    };
+
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        dragMode = "rotate";
+        previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2) {
+        dragMode = "pan";
+        previousMousePosition = {
+          x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+          y: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (dragMode === "none" || !meshRef.current) return;
+      if (e.touches.length === 1 && dragMode === "rotate") {
+        const dx = e.touches[0].clientX - previousMousePosition.x;
+        const dy = e.touches[0].clientY - previousMousePosition.y;
+        meshRef.current.rotation.y += dx * 0.01;
+        meshRef.current.rotation.x += dy * 0.01;
+        previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2 && dragMode === "pan" && cameraRef.current) {
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        cameraRef.current.position.x -= (cx - previousMousePosition.x) * 0.2;
+        cameraRef.current.position.y += (cy - previousMousePosition.y) * 0.2;
+        previousMousePosition = { x: cx, y: cy };
+      }
+    };
+
+    const onTouchEnd = () => {
+      dragMode = "none";
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -212,19 +254,23 @@ export default function ModelViewer({
       if (!cameraRef.current) return;
       const cam = cameraRef.current;
       const zoomFactor = e.deltaY * 0.05;
-      cam.position.z = Math.max(20, Math.min(cam.position.z + zoomFactor, 300));
+      cam.position.z = Math.max(20, Math.min(cam.position.z + zoomFactor, 350));
     };
 
     const domElement = renderer.domElement;
     domElement.addEventListener("mousedown", onMouseDown);
+    domElement.addEventListener("contextmenu", onContextMenu);
     domElement.addEventListener("wheel", onWheel, { passive: false });
+    domElement.addEventListener("touchstart", onTouchStart, { passive: true });
+    domElement.addEventListener("touchmove", onTouchMove, { passive: true });
+    domElement.addEventListener("touchend", onTouchEnd);
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
 
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
-      if (meshRef.current && isRotating && !isDragging) {
+      if (meshRef.current && rotatingRef.current && dragMode === "none") {
         meshRef.current.rotation.y += 0.007;
       }
       renderer.render(scene, camera);
@@ -248,7 +294,11 @@ export default function ModelViewer({
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
       domElement.removeEventListener("mousedown", onMouseDown);
+      domElement.removeEventListener("contextmenu", onContextMenu);
       domElement.removeEventListener("wheel", onWheel);
+      domElement.removeEventListener("touchstart", onTouchStart);
+      domElement.removeEventListener("touchmove", onTouchMove);
+      domElement.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       renderer.dispose();
@@ -278,15 +328,15 @@ export default function ModelViewer({
     if (cameraRef.current) {
       cameraRef.current.position.z = Math.max(
         20,
-        Math.min(cameraRef.current.position.z + delta, 300)
+        Math.min(cameraRef.current.position.z + delta, 350)
       );
     }
   };
 
   return (
-    <div className="relative rounded-[24px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-input)] flex flex-col w-full h-[360px] sm:h-[400px]">
+    <div className="relative rounded-[24px] overflow-hidden border border-[var(--border-subtle)] bg-[#FFFFFF] flex flex-col w-full h-[360px] sm:h-[400px]">
       <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 bg-[var(--bg-surface)]/95 backdrop-blur-sm px-3 min-h-[44px] rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink)] max-w-[42%] sm:max-w-[55%]">
+        <div className="pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-sm px-3 min-h-[44px] rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink)] max-w-[42%] sm:max-w-[55%]">
           <Box className="w-4 h-4 text-[var(--accent)] shrink-0" />
           <span className="hidden sm:inline font-semibold truncate">{title}</span>
           {isLoadingModel && (
@@ -300,7 +350,7 @@ export default function ModelViewer({
           <button
             type="button"
             onClick={() => handleZoom(-15)}
-            className="w-11 h-11 rounded-full bg-[var(--bg-surface)]/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-white/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-canvas)] flex items-center justify-center"
             title="Zoom in"
             aria-label="Zoom in"
           >
@@ -309,7 +359,7 @@ export default function ModelViewer({
           <button
             type="button"
             onClick={() => handleZoom(15)}
-            className="w-11 h-11 rounded-full bg-[var(--bg-surface)]/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-white/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-canvas)] flex items-center justify-center"
             title="Zoom out"
             aria-label="Zoom out"
           >
@@ -321,7 +371,7 @@ export default function ModelViewer({
             className={`w-11 h-11 rounded-full border flex items-center justify-center transition-colors ${
               wireframe
                 ? "bg-[var(--accent)] text-white border-[var(--accent)]"
-                : "bg-[var(--bg-surface)]/95 text-[var(--ink)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface)]"
+                : "bg-white/95 text-[var(--ink)] border-[var(--border-subtle)] hover:bg-[var(--bg-canvas)]"
             }`}
             title="Wireframe view"
             aria-label="Toggle wireframe"
@@ -334,7 +384,7 @@ export default function ModelViewer({
             className={`w-11 h-11 rounded-full border flex items-center justify-center transition-colors ${
               isRotating
                 ? "bg-[var(--accent)] text-white border-[var(--accent)]"
-                : "bg-[var(--bg-surface)]/95 text-[var(--ink)] border-[var(--border-subtle)]"
+                : "bg-white/95 text-[var(--ink)] border-[var(--border-subtle)] hover:bg-[var(--bg-canvas)]"
             }`}
             title="Toggle rotation"
             aria-label="Toggle auto rotation"
@@ -344,7 +394,7 @@ export default function ModelViewer({
           <button
             type="button"
             onClick={handleReset}
-            className="w-11 h-11 rounded-full bg-[var(--bg-surface)]/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-white/95 text-[var(--ink)] border border-[var(--border-subtle)] hover:bg-[var(--bg-canvas)] flex items-center justify-center"
             title="Reset view"
             aria-label="Reset camera view"
           >
@@ -355,11 +405,11 @@ export default function ModelViewer({
 
       <div
         ref={mountRef}
-        className="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-[260px]"
+        className="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-[260px] bg-[#FFFFFF]"
       />
 
       <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1.5 bg-[var(--bg-surface)]/95 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)]">
+        <div className="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)]">
           {colors.map((c) => (
             <button
               key={c.hex}
@@ -377,7 +427,7 @@ export default function ModelViewer({
           ))}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2 bg-[var(--bg-surface)]/95 backdrop-blur-sm px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
+        <div className="pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
           <span>
             <strong className="text-[var(--ink)]">
               {modelSpecs.x}×{modelSpecs.y}×{modelSpecs.z}

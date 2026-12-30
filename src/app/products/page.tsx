@@ -28,6 +28,7 @@ function ProductCatalogContent() {
   );
   const [priceMax, setPriceMax] = useState<number>(10000);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [categories, setCategories] = useState<any[]>(INITIAL_CATEGORIES);
   const [publishedProducts, setPublishedProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +40,15 @@ function ProductCatalogContent() {
   }, [searchParams]);
 
   useEffect(() => {
+    fetch("/api/categories")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.categories && Array.isArray(d.categories) && d.categories.length > 0) {
+          setCategories(d.categories);
+        }
+      })
+      .catch(() => {});
+
     setLoading(true);
     setError(null);
     fetch("/api/products")
@@ -240,7 +250,7 @@ function ProductCatalogContent() {
           >
             All ({publishedProducts.length})
           </button>
-          {INITIAL_CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"

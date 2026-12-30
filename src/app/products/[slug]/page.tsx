@@ -21,7 +21,7 @@ import {
   Package,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
-import { useCart, useWishlist } from "@/lib/store";
+import { useCart, useWishlist, trackWebsiteActivity } from "@/lib/store";
 import ModelViewer from "@/components/3d/ModelViewer";
 import ProductCard from "@/components/products/ProductCard";
 import ProductReviewsSection from "@/components/products/ProductReviewsSection";
@@ -42,6 +42,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
   const { isWishlisted, toggleWishlist } = useWishlist();
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [selectedMaterial, setSelectedMaterial] = useState("PLA");
   const [selectedColor, setSelectedColor] = useState("Matte Black");
   const [quantity, setQuantity] = useState(1);
   const [personalizationNote, setPersonalizationNote] = useState("");
@@ -66,9 +67,20 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
         }
         if (data.product) {
           setProduct(data.product);
-          if (data.product.colorOptions?.[0]) {
+          const firstMat = data.product.materialOptions?.[0]?.code || data.product.material || "PLA";
+          setSelectedMaterial(firstMat);
+          const matColors = data.product.materialOptions?.[0]?.colors;
+          if (matColors && matColors.length > 0) {
+            setSelectedColor(matColors[0].name);
+          } else if (data.product.colorOptions?.[0]) {
             setSelectedColor(data.product.colorOptions[0]);
           }
+          trackWebsiteActivity({
+            eventType: "PRODUCT_VIEW",
+            productId: data.product.id,
+            categorySlug: data.product.category?.slug || null,
+            material: firstMat,
+          });
         }
       })
       .catch((err) => {
@@ -126,8 +138,31 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
     ? Math.round(((product.price - product.salePrice) / product.price) * 100)
     : 0;
 
+  const activeMatOption = product.materialOptions?.find(
+    (m: any) => m.code.toUpperCase() === selectedMaterial.toUpperCase()
+  );
+  const availableColors: Array<{ name: string; hexCode?: string; isMulticolour?: boolean }> =
+    activeMatOption && activeMatOption.colors?.length > 0
+      ? activeMatOption.colors
+      : (product.colorOptions || []).map((c: string) => ({ name: c }));
+
+  const effectiveUnitPrice =
+    (product.salePrice ?? product.price) + (activeMatOption?.additionalCharge || 0);
+
+  const handleMaterialChange = (matCode: string) => {
+    setSelectedMaterial(matCode);
+    const opt = product.materialOptions?.find(
+      (m: any) => m.code.toUpperCase() === matCode.toUpperCase()
+    );
+    if (opt?.colors?.length > 0) {
+      if (!opt.colors.some((c: any) => c.name === selectedColor)) {
+        setSelectedColor(opt.colors[0].name);
+      }
+    }
+  };
+
   const handleAddToCart = () => {
-    addItem(product, quantity, selectedColor, personalizationNote);
+    addItem(product, quantity, selectedColor, personalizationNote, selectedMaterial);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
   };
@@ -296,7 +331,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
 
             <div className="text-right shrink-0">
               <div className="text-2xl sm:text-3xl font-bold text-[var(--ink)]">
-                {formatCurrency(product.salePrice ?? product.price)}
+                {formatCurrency(effectiveUnitPrice)}
               </div>
               {product.salePrice && (
                 <div className="text-xs text-[var(--ink-muted)] line-through">
@@ -310,7 +345,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
           <div className="grid grid-cols-4 gap-2">
             <div className="p-2.5 rounded-[16px] bg-[var(--accent)] text-white text-center space-y-1">
               <Layers className="w-4 h-4 mx-auto text-white" />
-              <span className="text-[11px] font-medium block truncate">{product.material}</span>
+              <span className="text-[11px] font-medium block truncate">{selectedMaterial}</span>
             </div>
             <div className="p-2.5 rounded-[16px] bg-[var(--bg-canvas)] text-[var(--ink)] text-center space-y-1">
               <Ruler className="w-4 h-4 mx-auto text-[var(--ink-muted)]" />
@@ -327,31 +362,67 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
             <div className="p-2.5 rounded-[16px] bg-[var(--bg-canvas)] text-[var(--ink)] text-center space-y-1">
               <Package className="w-4 h-4 mx-auto text-[var(--ink-muted)]" />
               <span className="text-[11px] font-medium block truncate">
-                {product.stockQuantity > 0 ? `${product.stockQuantity} in stock` : "On order"}
+                {product.stockVisibility === false
+                  ? "Available"
+                  : product.stockQuantity > 0
+                  ? `${product.stockQuantity} in stock`
+                  : "On order"}
               </span>
             </div>
           </div>
 
-          {/* Color Options */}
-          {product.colorOptions.length > 0 && (
+          {/* Material Options (when multiple supported) */}
+          {product.materialOptions && product.materialOptions.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--ink)]">Material</span>
+                <span className="text-[var(--ink-muted)]">{selectedMaterial}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {product.materialOptions.map((mat: any) => (
+                  <button
+                    key={mat.code}
+                    type="button"
+                    onClick={() => handleMaterialChange(mat.code)}
+                    className={`min-h-[40px] px-4 rounded-full text-xs font-semibold transition-colors ${
+                      selectedMaterial.toUpperCase() === mat.code.toUpperCase()
+                        ? "bg-[var(--ink)] text-[var(--bg-surface)]"
+                        : "bg-[var(--bg-canvas)] text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    {mat.code}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Valid Color Options for Selected Material */}
+          {availableColors.length > 0 && (
             <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-[var(--ink)]">Color option</span>
                 <span className="text-[var(--ink-muted)]">{selectedColor}</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {product.colorOptions.map((color: string) => (
+                {availableColors.map((color) => (
                   <button
-                    key={color}
+                    key={color.name}
                     type="button"
-                    onClick={() => setSelectedColor(color)}
-                    className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors ${
-                      selectedColor === color
+                    onClick={() => setSelectedColor(color.name)}
+                    className={`min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+                      selectedColor === color.name
                         ? "bg-[var(--accent)] text-white"
                         : "bg-[var(--bg-canvas)] text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
-                    {color}
+                    {color.hexCode && (
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                        style={{ backgroundColor: color.hexCode }}
+                      />
+                    )}
+                    <span>{color.name}</span>
                   </button>
                 ))}
               </div>
@@ -458,7 +529,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
                     <ShoppingBag className="w-4 h-4" />
                     <span>
                       Add to cart •{" "}
-                      {formatCurrency((product.salePrice ?? product.price) * quantity)}
+                      {formatCurrency(effectiveUnitPrice * quantity)}
                     </span>
                   </>
                 )}
@@ -467,7 +538,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
               {/* Wishlist */}
               <button
                 type="button"
-                onClick={() => toggleWishlist(product.id)}
+                onClick={() => toggleWishlist(product.id, selectedMaterial, selectedColor)}
                 aria-label={wishlisted ? "Remove from saved" : "Save item"}
                 className={`min-w-[48px] min-h-[48px] rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                   wishlisted

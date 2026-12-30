@@ -47,10 +47,10 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
   const progressPercent = Math.min(100, (subtotal / freeShippingThreshold) * 100);
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (couponInput.trim()) {
-      applyCoupon(couponInput);
+      await applyCoupon(couponInput);
     }
   };
 

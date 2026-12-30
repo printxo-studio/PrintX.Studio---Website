@@ -12,62 +12,44 @@ import {
   ShieldCheck,
   Box,
   Trash2,
+  PenTool,
 } from "lucide-react";
 import ModelViewer from "@/components/3d/ModelViewer";
 import { generateRequestNumber } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 
-const MATERIAL_OPTIONS = [
-  {
-    value: "PLA+ High Precision",
-    title: "PLA+ High Precision",
-    tag: "Popular",
-    tile: "bg-[var(--tile-sage)]",
-    note: "Stiff, crisp surface for display & enclosures",
-  },
-  {
-    value: "PETG Industrial Pro",
-    title: "PETG Industrial Pro",
-    tag: "75°C Tough",
-    tile: "bg-[var(--tile-blue)]",
-    note: "Impact & weather-resistant functional parts",
-  },
-  {
-    value: "Carbon Fiber PLA",
-    title: "Carbon Fiber PLA",
-    tag: "Ultra Rigid",
-    tile: "bg-[var(--tile-pink)]",
-    note: "Matte composite stiffness for brackets",
-  },
-  {
-    value: "8K Monochrome Resin",
-    title: "8K Monochrome Resin",
-    tag: "0.025mm",
-    tile: "bg-[var(--tile-lilac)]",
-    note: "Microscopic smoothness for miniatures & masters",
-  },
-  {
-    value: "ABS Tough",
-    title: "ABS Tough",
-    tag: "Heat Safe",
-    tile: "bg-[var(--bg-canvas)]",
-    note: "Durable mechanical housing & vapor smoothable",
-  },
-  {
-    value: "Flexible TPU 95A",
-    title: "Flexible TPU 95A",
-    tag: "Elastic",
-    tile: "bg-[var(--bg-canvas)]",
-    note: "Rubber-like gaskets, dampers & grips",
-  },
-];
+interface MaterialItem {
+  code: string;
+  name: string;
+  description?: string | null;
+  supportsMulticolour?: boolean;
+  supportedColors?: Array<{
+    id: string;
+    name: string;
+    hexCode: string;
+    isMulticolour?: boolean;
+  }>;
+}
 
 export default function CustomPrintPage() {
   const { customer } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [hasModel, setHasModel] = useState<boolean>(true);
 
-  const [files, setFiles] = useState<{ name: string; size: number; type: string }[]>([]);
+  const [files, setFiles] = useState<
+    Array<{
+      name: string;
+      filename: string;
+      storedFilename?: string;
+      fileUrl: string;
+      size: number;
+      type: string;
+      fileFormat: string;
+      fileKind: string;
+    }>
+  >([]);
   const [rawFiles, setRawFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [cadSpecs, setCadSpecs] = useState<{
     x: number;
     y: number;
@@ -76,15 +58,17 @@ export default function CustomPrintPage() {
     triangles: number;
   } | null>(null);
 
+  const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [projectTitle, setProjectTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [dimensions, setDimensions] = useState("");
   const [intendedUse, setIntendedUse] = useState("Display / Aesthetics");
   const [quantity, setQuantity] = useState(1);
-  const [preferredMaterial, setPreferredMaterial] = useState("PLA+ High Precision");
+  const [preferredMaterial, setPreferredMaterial] = useState("PLA");
   const [preferredColor, setPreferredColor] = useState("Matte Black");
+  const [multicolourRequired, setMulticolourRequired] = useState(false);
   const [finish, setFinish] = useState("Standard Cleaned (0.16mm)");
   const [targetBudget, setTargetBudget] = useState("");
-  const [deadline] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
@@ -97,41 +81,92 @@ export default function CustomPrintPage() {
   const [stepError, setStepError] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch("/api/materials")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.materials && Array.isArray(d.materials) && d.materials.length > 0) {
+          setMaterials(d.materials);
+          setPreferredMaterial(d.materials[0].code);
+          if (d.materials[0].supportedColors?.[0]) {
+            setPreferredColor(d.materials[0].supportedColors[0].name);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (customer) {
       if (customer.name && !guestName) setGuestName(customer.name);
       if (customer.email && !guestEmail) setGuestEmail(customer.email);
       if (customer.phone && !guestPhone) setGuestPhone(customer.phone);
       if ((customer.city || customer.pincode) && !shippingAddress) {
-        setShippingAddress(
-          [customer.city, customer.pincode].filter(Boolean).join(" - ")
-        );
+        setShippingAddress([customer.city, customer.pincode].filter(Boolean).join(" - "));
       }
     }
   }, [customer]);
 
-  const handleFileDrop = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const activeMat = materials.find((m) => m.code === preferredMaterial);
+  const availableColors = activeMat?.supportedColors || [
+    { id: "c1", name: "Matte Black", hexCode: "#171617" },
+    { id: "c2", name: "Signal White", hexCode: "#F5F5F5" },
+  ];
+
+  const handleMaterialSelect = (mat: MaterialItem) => {
+    setPreferredMaterial(mat.code);
+    if (!mat.supportsMulticolour) setMulticolourRequired(false);
+    if (mat.supportedColors && mat.supportedColors.length > 0) {
+      const valid = mat.supportedColors.find((c) => c.name === preferredColor);
+      if (!valid) setPreferredColor(mat.supportedColors[0].name);
+    }
+  };
+
+  const handleFileDrop = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError(null);
     setStepError(null);
     if (!e.target.files || e.target.files.length === 0) return;
 
     const fileList = Array.from(e.target.files);
-    const newFiles = fileList.map((f) => ({
-      name: f.name,
-      size: f.size,
-      type: f.name.split(".").pop()?.toLowerCase() || "",
-    }));
-
-    const invalid = newFiles.some(
-      (f) => !["stl", "obj", "3mf", "step", "stp", "pdf", "png", "jpg"].includes(f.type)
-    );
-
-    if (invalid) {
-      setFileError("Only STL, OBJ, 3MF, STEP, PDF, PNG, and JPG files are supported.");
-      return;
+    const maxBytes = 50 * 1024 * 1024;
+    for (const f of fileList) {
+      const ext = f.name.split(".").pop()?.toLowerCase() || "";
+      if (!["stl", "obj", "3mf", "step", "stp", "pdf", "png", "jpg", "jpeg", "webp"].includes(ext)) {
+        setFileError("Only STL, OBJ, 3MF, STEP, PDF, PNG, JPG, and WEBP files are supported.");
+        return;
+      }
+      if (f.size > maxBytes) {
+        setFileError(`"${f.name}" exceeds the 50MB file limit.`);
+        return;
+      }
     }
 
-    setFiles((prev) => [...prev, ...newFiles]);
-    setRawFiles((prev) => [...prev, ...fileList]);
+    setUploadingFiles(true);
+    try {
+      const fd = new FormData();
+      fileList.forEach((f) => fd.append("files", f));
+      const res = await fetch("/api/custom-print/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setFileError(data.error || "Upload failed");
+        return;
+      }
+      const uploadedList = (data.files || []).map((uf: any) => ({
+        name: uf.filename,
+        filename: uf.filename,
+        storedFilename: uf.storedFilename,
+        fileUrl: uf.fileUrl,
+        size: uf.fileSize,
+        type: uf.fileFormat,
+        fileFormat: uf.fileFormat,
+        fileKind: uf.fileKind,
+      }));
+      setFiles((prev) => [...prev, ...uploadedList]);
+      setRawFiles((prev) => [...prev, ...fileList]);
+    } catch {
+      setFileError("Network error while uploading files.");
+    } finally {
+      setUploadingFiles(false);
+    }
   };
 
   const removeFile = (index: number) => {
@@ -141,8 +176,8 @@ export default function CustomPrintPage() {
 
   const goToStep = (target: 1 | 2 | 3) => {
     setStepError(null);
-    if (target > 1 && files.length === 0) {
-      setStepError("Upload at least one 3D CAD file or reference diagram first.");
+    if (target > 1 && hasModel && files.length === 0) {
+      setStepError("Upload at least one 3D CAD file or switch to 'I don't have a 3D model yet'.");
       return;
     }
     if (target === 3 && (!projectTitle.trim() || !description.trim())) {
@@ -155,8 +190,8 @@ export default function CustomPrintPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStepError(null);
-    if (files.length === 0) {
-      setFileError("Please upload at least one 3D CAD file or reference diagram.");
+    if (hasModel && files.length === 0) {
+      setFileError("Please upload at least one 3D CAD file, or choose model-free custom design.");
       setStep(1);
       return;
     }
@@ -164,57 +199,54 @@ export default function CustomPrintPage() {
     setIsSubmitting(true);
     const requestNumber = generateRequestNumber();
 
-    const requestData = {
-      id: `cpr-${Date.now()}`,
+    const payload = {
       requestNumber,
       projectTitle,
       description,
       intendedUse,
+      hasModel,
+      dimensions: dimensions || (cadSpecs ? `${cadSpecs.x} x ${cadSpecs.y} x ${cadSpecs.z} mm` : null),
       quantity,
       preferredMaterial,
       preferredColor,
+      multicolourRequired,
       finish,
       targetBudget: targetBudget ? Number(targetBudget) : null,
-      deadline: deadline || null,
       guestName,
       guestEmail,
       guestPhone,
       shippingAddress,
-      status: "SUBMITTED",
-      files: files.map((f, idx) => ({
-        id: `file-${idx}-${Date.now()}`,
-        filename: f.name,
+      files: files.map((f) => ({
+        filename: f.filename,
+        storedFilename: f.storedFilename,
+        fileUrl: f.fileUrl,
         fileSize: f.size,
-        fileType: f.type,
-        estimatedVolumeCm3: cadSpecs?.volumeCm3 || Math.round(f.size / 65000),
+        fileFormat: f.fileFormat,
+        fileKind: f.fileKind,
+        estimatedVolumeCm3: cadSpecs?.volumeCm3 || null,
+        boundingBox: cadSpecs ? { x: cadSpecs.x, y: cadSpecs.y, z: cadSpecs.z } : null,
       })),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
     };
-
-    try {
-      const existing = JSON.parse(localStorage.getItem("printxo_custom_requests") || "[]");
-      localStorage.setItem("printxo_custom_requests", JSON.stringify([requestData, ...existing]));
-    } catch (err) {
-      console.error(err);
-    }
 
     try {
       const res = await fetch("/api/custom-print", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestData),
+        body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        const result = await res.json();
-        if (result.quoteNumber) setQuoteNumber(result.quoteNumber);
+      const result = await res.json();
+      if (!res.ok) {
+        setStepError(result.error || "Failed to submit custom request.");
+        setIsSubmitting(false);
+        return;
       }
-    } catch (apiErr) {
-      console.warn("Backend custom print sync:", apiErr);
+      if (result.quoteNumber) setQuoteNumber(result.quoteNumber);
+      setSuccessRequestId(result.requestNumber || requestNumber);
+    } catch {
+      setStepError("Network error submitting custom request.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
-    setSuccessRequestId(requestNumber);
   };
 
   if (successRequestId) {
@@ -233,7 +265,7 @@ export default function CustomPrintPage() {
               <strong className="text-[var(--ink)] font-mono">
                 {quoteNumber || `#${successRequestId}`}
               </strong>
-              . Your quote is being prepared in our BOS.
+              . Your request is live in PrintX Studio BOS.
             </p>
           </div>
 
@@ -243,8 +275,10 @@ export default function CustomPrintPage() {
               <strong className="text-[var(--ink)]">{projectTitle}</strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--ink-muted)]">Material</span>
-              <strong className="text-[var(--ink)]">{preferredMaterial}</strong>
+              <span className="text-[var(--ink-muted)]">Material &amp; Colour</span>
+              <strong className="text-[var(--ink)]">
+                {preferredMaterial} • {preferredColor} {multicolourRequired ? "(Multicolour)" : ""}
+              </strong>
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--ink-muted)]">Quantity</span>
@@ -278,14 +312,13 @@ export default function CustomPrintPage() {
   }
 
   const steps = [
-    { id: 1 as const, label: "1. Upload" },
+    { id: 1 as const, label: "1. Model / Idea" },
     { id: 2 as const, label: "2. Options" },
     { id: 3 as const, label: "3. Quote" },
   ];
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      {/* Header + Progress Pill Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[var(--ink-muted)]">On-demand manufacturing</p>
@@ -294,7 +327,6 @@ export default function CustomPrintPage() {
           </h1>
         </div>
 
-        {/* Progress State */}
         <div
           role="tablist"
           aria-label="Custom print steps"
@@ -334,7 +366,6 @@ export default function CustomPrintPage() {
 
       <form onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column on Desktop, Second on Mobile Step 1 so Upload Dropzone appears first */}
           <div
             className={`order-2 lg:order-1 lg:col-span-5 space-y-4 lg:sticky lg:top-24 ${
               step === 1 ? "block" : "hidden lg:block"
@@ -372,15 +403,44 @@ export default function CustomPrintPage() {
             )}
           </div>
 
-          {/* Right Column: Active Step Flow */}
           <div className="order-1 lg:order-2 lg:col-span-7 space-y-5">
-            {/* STEP 1: UPLOAD */}
             {step === 1 && (
               <div className="app-card p-5 sm:p-7 space-y-5">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHasModel(true)}
+                    className={`min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 ${
+                      hasModel
+                        ? "bg-[var(--accent)] text-white"
+                        : "bg-[var(--bg-canvas)] text-[var(--ink)]"
+                    }`}
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>I have a 3D model</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHasModel(false)}
+                    className={`min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 ${
+                      !hasModel
+                        ? "bg-[var(--accent)] text-white"
+                        : "bg-[var(--bg-canvas)] text-[var(--ink)]"
+                    }`}
+                  >
+                    <PenTool className="w-4 h-4" />
+                    <span>I don&apos;t have a 3D model yet</span>
+                  </button>
+                </div>
+
                 <div>
-                  <h2 className="text-lg font-bold text-[var(--ink)]">Upload 3D CAD files</h2>
+                  <h2 className="text-lg font-bold text-[var(--ink)]">
+                    {hasModel ? "Upload 3D CAD files" : "Upload reference images or sketches (optional)"}
+                  </h2>
                   <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                    Supports STL, OBJ, 3MF, STEP, and reference PDF/image files up to 50MB.
+                    {hasModel
+                      ? "Supports STL, OBJ, 3MF, STEP, and reference PDF/image files up to 50MB."
+                      : "Share sketches, photos, or dimension notes — our CAD engineers will design & quote your part."}
                   </p>
                 </div>
 
@@ -388,16 +448,16 @@ export default function CustomPrintPage() {
                   <input
                     type="file"
                     multiple
-                    accept=".stl,.obj,.3mf,.step,.stp,.pdf,.png,.jpg"
+                    accept=".stl,.obj,.3mf,.step,.stp,.pdf,.png,.jpg,.jpeg,.webp"
                     onChange={handleFileDrop}
-                    aria-label="Upload 3D CAD files"
+                    aria-label="Upload 3D CAD or reference files"
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
                   <div className="w-14 h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center mx-auto mb-3">
                     <UploadCloud className="w-6 h-6" />
                   </div>
                   <p className="text-sm font-semibold text-[var(--ink)]">
-                    Tap to choose or drop files here
+                    {uploadingFiles ? "Uploading files..." : "Tap to choose or drop files here"}
                   </p>
                   <p className="text-xs text-[var(--ink-muted)] mt-1">
                     Confidential NDA-grade handling
@@ -445,54 +505,94 @@ export default function CustomPrintPage() {
               </div>
             )}
 
-            {/* STEP 2: OPTIONS & MATERIAL CARDS */}
             {step === 2 && (
               <div className="space-y-5">
-                {/* Material Cards */}
                 <div className="app-card p-5 sm:p-7 space-y-4">
                   <div>
                     <h2 className="text-lg font-bold text-[var(--ink)]">Choose material</h2>
                     <p className="text-xs text-[var(--ink-muted)]">
-                      Select the polymer or resin suited to your application.
+                      Live materials supported by our studio print farm.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {MATERIAL_OPTIONS.map((mat) => {
-                      const selected = preferredMaterial === mat.value;
+                    {materials.map((mat) => {
+                      const selected = preferredMaterial === mat.code;
                       return (
                         <button
-                          key={mat.value}
+                          key={mat.code}
                           type="button"
-                          onClick={() => setPreferredMaterial(mat.value)}
+                          onClick={() => handleMaterialSelect(mat)}
                           className={`text-left p-4 rounded-[20px] border-2 transition-all space-y-1.5 ${
                             selected
                               ? "border-[var(--accent)] bg-[var(--bg-surface)] shadow-sm"
-                              : `border-transparent ${mat.tile} opacity-90 hover:opacity-100`
+                              : "border-transparent bg-[var(--bg-canvas)] opacity-90 hover:opacity-100"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-bold text-[var(--ink)]">
-                              {mat.title}
+                              {mat.code} — {mat.name}
                             </span>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                selected
-                                  ? "bg-[var(--accent)] text-white"
-                                  : "bg-[var(--bg-surface)] text-[var(--ink)]"
-                              }`}
-                            >
-                              {mat.tag}
-                            </span>
+                            {mat.supportsMulticolour && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--tile-pink)] text-[var(--ink)]">
+                                Multicolour
+                              </span>
+                            )}
                           </div>
-                          <p className="text-xs text-[var(--ink-muted)]">{mat.note}</p>
+                          <p className="text-xs text-[var(--ink-muted)]">
+                            {mat.description || "Studio-calibrated additive filament"}
+                          </p>
                         </button>
                       );
                     })}
                   </div>
+
+                  {/* Valid Colors for Selected Material */}
+                  <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[var(--ink)]">
+                        Supported colours for {preferredMaterial}
+                      </span>
+                      <span className="text-[var(--ink-muted)]">{preferredColor}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {availableColors.map((col) => (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => {
+                            setPreferredColor(col.name);
+                            if (col.isMulticolour) setMulticolourRequired(true);
+                          }}
+                          className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-2 ${
+                            preferredColor === col.name
+                              ? "bg-[var(--accent)] text-white"
+                              : "bg-[var(--bg-canvas)] text-[var(--ink)]"
+                          }`}
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/20"
+                            style={{ backgroundColor: col.hexCode }}
+                          />
+                          <span>{col.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {activeMat?.supportsMulticolour && (
+                    <label className="flex items-center gap-2.5 text-xs font-semibold text-[var(--ink)] pt-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={multicolourRequired}
+                        onChange={(e) => setMulticolourRequired(e.target.checked)}
+                        className="w-4 h-4 accent-[var(--accent)]"
+                      />
+                      <span>Multi-colour print required (AMS / multi-filament)</span>
+                    </label>
+                  )}
                 </div>
 
-                {/* Project Specs */}
                 <div className="app-card p-5 sm:p-7 space-y-4">
                   <h2 className="text-lg font-bold text-[var(--ink)]">Print specifications</h2>
 
@@ -506,7 +606,7 @@ export default function CustomPrintPage() {
                         required
                         value={projectTitle}
                         onChange={(e) => setProjectTitle(e.target.value)}
-                        placeholder="e.g. Drone motor mount or enclosure"
+                        placeholder="e.g. Custom sensor enclosure or replacement bracket"
                         className="app-input w-full h-11 px-3.5 text-sm"
                       />
                     </div>
@@ -520,12 +620,25 @@ export default function CustomPrintPage() {
                         rows={3}
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        placeholder="Describe critical fit tolerances, infill strength, or cosmetic needs."
+                        placeholder="Describe critical fit tolerances, strength needs, or design concept."
                         className="app-input w-full p-3.5 text-sm resize-none"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
+                          Dimensions (L × W × H mm)
+                        </label>
+                        <input
+                          type="text"
+                          value={dimensions}
+                          onChange={(e) => setDimensions(e.target.value)}
+                          placeholder={cadSpecs ? `${cadSpecs.x} × ${cadSpecs.y} × ${cadSpecs.z} mm` : "e.g. 120 × 80 × 45 mm"}
+                          className="app-input w-full h-11 px-3.5 text-sm"
+                        />
+                      </div>
+
                       <div>
                         <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
                           Intended use
@@ -567,19 +680,6 @@ export default function CustomPrintPage() {
 
                       <div>
                         <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
-                          Preferred color
-                        </label>
-                        <input
-                          type="text"
-                          value={preferredColor}
-                          onChange={(e) => setPreferredColor(e.target.value)}
-                          placeholder="Matte Black, White, Red..."
-                          className="app-input w-full h-11 px-3.5 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-[var(--ink)] block mb-1">
                           Surface finish
                         </label>
                         <select
@@ -587,18 +687,10 @@ export default function CustomPrintPage() {
                           onChange={(e) => setFinish(e.target.value)}
                           className="app-input w-full h-11 px-3.5 text-sm"
                         >
-                          <option value="Standard Cleaned (0.16mm)">
-                            Standard cleaned (0.16mm)
-                          </option>
-                          <option value="Ultra Detail (0.08mm Layer)">
-                            Ultra detail (0.08mm layer)
-                          </option>
-                          <option value="Sanded & Primed">
-                            Sanded &amp; primed
-                          </option>
-                          <option value="Vapor Polished Smooth">
-                            Vapor polished smooth
-                          </option>
+                          <option value="Standard Cleaned (0.16mm)">Standard cleaned (0.16mm)</option>
+                          <option value="Ultra Detail (0.08mm Layer)">Ultra detail (0.08mm layer)</option>
+                          <option value="Sanded & Primed">Sanded &amp; primed</option>
+                          <option value="Vapor Polished Smooth">Vapor polished smooth</option>
                         </select>
                       </div>
                     </div>
@@ -620,7 +712,6 @@ export default function CustomPrintPage() {
               </div>
             )}
 
-            {/* STEP 3: QUOTE & CONTACT */}
             {step === 3 && (
               <div className="space-y-5">
                 <div className="app-card p-5 sm:p-7 space-y-4">
@@ -684,7 +775,6 @@ export default function CustomPrintPage() {
                   </div>
                 </div>
 
-                {/* Request Summary Card */}
                 <div className="app-card p-5 sm:p-6 space-y-3 text-xs">
                   <h3 className="text-sm font-bold text-[var(--ink)]">Request summary</h3>
                   <div className="space-y-2">
@@ -693,9 +783,9 @@ export default function CustomPrintPage() {
                       <strong className="text-[var(--ink)]">{projectTitle}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[var(--ink-muted)]">Files</span>
+                      <span className="text-[var(--ink-muted)]">Mode</span>
                       <strong className="text-[var(--ink)]">
-                        {files.length} {files.length === 1 ? "file" : "files"}
+                        {hasModel ? `${files.length} 3D model file(s)` : "Design-assisted (no 3D model)"}
                       </strong>
                     </div>
                     <div className="flex justify-between">
@@ -707,33 +797,26 @@ export default function CustomPrintPage() {
                     <div className="flex justify-between">
                       <span className="text-[var(--ink-muted)]">Quantity &amp; color</span>
                       <strong className="text-[var(--ink)]">
-                        {quantity} × {preferredColor}
+                        {quantity} × {preferredColor} {multicolourRequired ? "(Multicolour)" : ""}
                       </strong>
                     </div>
-                    {targetBudget && (
-                      <div className="flex justify-between">
-                        <span className="text-[var(--ink-muted)]">Target budget</span>
-                        <strong className="text-[var(--ink)]">
-                          ₹{Number(targetBudget).toLocaleString("en-IN")}
-                        </strong>
-                      </div>
-                    )}
                   </div>
                   <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2 text-[var(--ink-muted)]">
                     <ShieldCheck className="w-4 h-4 text-[var(--ink)] shrink-0" />
-                    <span>Confidential CAD handling. Official quote sent from PrintX BOS.</span>
+                    <span>Confidential CAD handling. Official quote synced with PrintX BOS.</span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Sticky Action Bar */}
             <div className="sticky bottom-[88px] lg:bottom-4 z-20 app-card p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs min-w-0">
                 <span className="text-[var(--ink-muted)] block">
-                  {cadSpecs
-                    ? `${cadSpecs.x}×${cadSpecs.y}×${cadSpecs.z}mm • ${cadSpecs.volumeCm3} cm³`
-                    : `${files.length} CAD ${files.length === 1 ? "file" : "files"} selected`}
+                  {hasModel
+                    ? cadSpecs
+                      ? `${cadSpecs.x}×${cadSpecs.y}×${cadSpecs.z}mm • ${cadSpecs.volumeCm3} cm³`
+                      : `${files.length} file(s) selected`
+                    : "Model-free design request"}
                 </span>
                 <strong className="text-[var(--ink)] truncate block">
                   {preferredMaterial} • {quantity} {quantity === 1 ? "unit" : "units"}

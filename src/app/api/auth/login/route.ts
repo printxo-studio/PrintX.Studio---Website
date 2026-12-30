@@ -34,12 +34,17 @@ export async function POST(request: Request) {
       );
     }
 
-    if (customer.status === "BLOCKED") {
+    if (customer.status === "BLOCKED" || customer.isDeactivated) {
       return NextResponse.json(
         { error: "Your account is temporarily suspended. Please contact PrintX support." },
         { status: 403 }
       );
     }
+
+    await prisma.customer.update({
+      where: { id: customer.id },
+      data: { lastActivityAt: new Date() },
+    }).catch(() => {});
 
     const token = await createSessionToken({
       customerId: customer.id,

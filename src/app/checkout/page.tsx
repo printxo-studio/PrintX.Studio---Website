@@ -13,14 +13,14 @@ import {
   Clock,
   Sparkles,
 } from "lucide-react";
-import { useCart } from "@/lib/store";
+import { useCart, trackWebsiteActivity } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import { formatCurrency } from "@/lib/utils";
 import { createCheckoutSession } from "@/lib/stripe";
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, discount, shipping, tax, total, clearCart } = useCart();
+  const { items, subtotal, discount, shipping, tax, total, coupon, clearCart } = useCart();
   const { customer } = useAuth();
 
   const [fullName, setFullName] = useState("");
@@ -79,8 +79,10 @@ export default function CheckoutPage() {
     }
 
     setIsProcessing(true);
+    trackWebsiteActivity({ eventType: "CHECKOUT_START", metadata: { itemCount: items.length, total: grandTotal } });
 
     try {
+      const idempotencyKey = `chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -89,8 +91,8 @@ export default function CheckoutPage() {
             productId: it.productId || it.product?.id || null,
             name: it.product?.name || "Custom 3D Print Part",
             sku: it.product?.sku || null,
-            price: Number(it.product?.salePrice ?? it.product?.price ?? 0),
             quantity: Number(it.quantity || 1),
+            selectedMaterial: it.selectedMaterial || it.product?.material || null,
             selectedColor: it.selectedColor || null,
             notes: it.notes || null,
           })),
@@ -106,7 +108,8 @@ export default function CheckoutPage() {
           },
           deliveryMethod,
           paymentMethod,
-          discountAmount: discount,
+          couponCode: coupon?.code || null,
+          idempotencyKey,
         }),
       });
 

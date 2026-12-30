@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth";
 import { z } from "zod";
+
+export const dynamic = "force-dynamic";
 
 const ReviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
@@ -17,7 +20,7 @@ export async function GET(
     const { slug } = await params;
     const product = await prisma.product.findFirst({
       where: {
-        OR: [{ slug: slug }, { id: slug }],
+        OR: [{ slug }, { id: slug }],
       },
       select: { id: true, name: true },
     });
@@ -27,7 +30,11 @@ export async function GET(
     }
 
     const reviews = await prisma.review.findMany({
-      where: { productId: product.id },
+      where: {
+        productId: product.id,
+        isPublished: true,
+        status: "APPROVED",
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -45,10 +52,7 @@ export async function GET(
     });
   } catch (error: any) {
     console.error("Reviews GET error:", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to fetch reviews" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error.message || "Failed to fetch reviews" }, { status: 500 });
   }
 }
 
@@ -58,12 +62,13 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const session = await getServerSession();
     const body = await request.json();
     const validated = ReviewSchema.parse(body);
 
     const product = await prisma.product.findFirst({
       where: {
-        OR: [{ slug: slug }, { id: slug }],
+        OR: [{ slug }, { id: slug }],
       },
       select: { id: true, name: true },
     });
@@ -72,42 +77,50 @@ export async function POST(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
+    // Check if logged-in customer actually purchased this product
+    let isVerified = false;
+    if (session?.customerId) {
+      const boughtCount = await prisma.orderItem.count({
+        where: {
+          productId: product.id,
+          order: {
+            customerId: session.customerId,
+            overallStatus: { not: "CANCELLED" },
+          },
+        },
+      });
+      isVerified = boughtCount > 0;
+    }
+
     const newReview = await prisma.review.create({
       data: {
         productId: product.id,
+        customerId: session?.customerId || null,
         rating: validated.rating,
         reviewerName: validated.reviewerName.trim(),
         comment: validated.comment.trim(),
         source: "WEBSITE",
         feedbackType: validated.feedbackType,
+        status: "PENDING",
+        isVerified,
+        isPublished: false,
       },
     });
 
-    // Calculate new aggregate
-    const allReviews = await prisma.review.findMany({
-      where: { productId: product.id },
-      select: { rating: true },
-    });
-
-    const averageRating =
-      Math.round(
-        (allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length) * 10
-      ) / 10;
-
-    return NextResponse.json({
-      success: true,
-      review: newReview,
-      count: allReviews.length,
-      averageRating,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        pendingModeration: true,
+        message: "Thank you! Your review has been submitted and will appear once approved in PrintX Studio BOS.",
+        review: newReview,
+      },
+      { status: 201 }
+    );
   } catch (error: any) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0].message }, { status: 400 });
     }
     console.error("Review POST error:", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to post review" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error.message || "Failed to post review" }, { status: 500 });
   }
 }

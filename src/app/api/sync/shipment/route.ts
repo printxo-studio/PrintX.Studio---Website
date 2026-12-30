@@ -6,80 +6,67 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const orderNumber = searchParams.get("orderNumber");
 
-    if (orderNumber) {
-      // 1. Direct query to single source of truth in PostgreSQL
-      const shipment = await prisma.shipment.findFirst({
-        where: {
-          order: { orderNumber },
-        },
-        include: {
-          order: true,
-        },
-        orderBy: { createdAt: "desc" },
-      });
+    if (!orderNumber) {
+      return NextResponse.json({ error: "orderNumber is required" }, { status: 400 });
+    }
 
-      if (shipment) {
-        return NextResponse.json({
-          success: true,
-          shipment: {
-            orderNumber,
-            carrier: shipment.courierName,
-            trackingNumber: shipment.trackingNumber,
-            trackingUrl:
-              shipment.trackingUrl ||
-              (shipment.trackingNumber
-                ? `https://www.delhivery.com/track/package/${shipment.trackingNumber}`
-                : null),
-            status: shipment.status,
-            shippedAt: shipment.shipDate,
-            expectedDelivery: shipment.expectedDelivery,
-            notes: shipment.notes,
-          },
-        });
-      }
+    const shipment = await prisma.shipment.findFirst({
+      where: { order: { orderNumber } },
+      include: { order: true },
+      orderBy: { createdAt: "desc" },
+    });
 
-      // If no shipment record yet, check order status in database
-      const order = await prisma.order.findUnique({
-        where: { orderNumber },
-        select: { overallStatus: true, shippingStatus: true },
-      });
-
+    if (shipment) {
       return NextResponse.json({
         success: true,
         shipment: {
           orderNumber,
-          carrier: "PrintX Express Logistics",
-          trackingNumber: `PRX-TRK-${orderNumber.slice(-4)}`,
-          status: order?.shippingStatus || "PROCESSING",
-          timeline: "In Slicing & Additive Manufacturing Queue",
+          carrier: shipment.courierName,
+          trackingNumber: shipment.trackingNumber,
+          trackingUrl:
+            shipment.trackingUrl ||
+            (shipment.trackingNumber
+              ? `https://www.delhivery.com/track/package/${shipment.trackingNumber}`
+              : null),
+          status: shipment.status,
+          shippedAt: shipment.shipDate,
+          expectedDelivery: shipment.expectedDelivery,
+          notes: shipment.notes,
         },
       });
     }
 
-    // Return list of all shipments
-    const allShipments = await prisma.shipment.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        order: {
-          select: { orderNumber: true, shippingAddress: true },
-        },
-      },
-      take: 50,
+    const order = await prisma.order.findUnique({
+      where: { orderNumber },
+      select: { overallStatus: true, shippingStatus: true },
     });
 
     return NextResponse.json({
       success: true,
-      count: allShipments.length,
-      shipments: allShipments,
+      shipment: {
+        orderNumber,
+        carrier: "PrintX Express Logistics",
+        trackingNumber: `PRX-TRK-${orderNumber.slice(-4)}`,
+        status: order?.shippingStatus || "PROCESSING",
+        timeline: "In Slicing & Additive Manufacturing Queue",
+      },
     });
   } catch (error: any) {
-    console.error("Shipment fetch error:", error);
     return NextResponse.json({ error: error.message || "Failed to fetch shipment" }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const expectedSecret = process.env.BOS_API_SECRET;
+    const provided =
+      request.headers.get("x-bos-internal-secret") ||
+      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+
+    if (expectedSecret && provided !== expectedSecret) {
+      return NextResponse.json({ error: "Unauthorized internal sync" }, { status: 401 });
+    }
+
     const body = await request.json();
     const { orderNumber, carrier, trackingNumber, trackingUrl, status, shippedAt, notes } = body;
 
@@ -87,21 +74,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "orderNumber is required" }, { status: 400 });
     }
 
-    const order = await prisma.order.findUnique({
-      where: { orderNumber },
-    });
+    const order = await prisma.order.findUnique({ where: { orderNumber } });
+    if (!order) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
 
-    if (order) {
-      const count = await prisma.shipment.count();
-      const shipmentCode = `SHP-2026-${String(count + 1).padStart(4, "0")}`;
+    const count = await prisma.shipment.count();
+    const shipmentCode = `SHP-2026-${String(count + 1).padStart(4, "0")}`;
+    const existingShipment = await prisma.shipment.findFirst({ where: { orderId: order.id } });
 
-      const existingShipment = await prisma.shipment.findFirst({
-        where: { orderId: order.id },
-      });
-
-      let updatedShipment;
-      if (existingShipment) {
-        updatedShipment = await prisma.shipment.update({
+    const updatedShipment = existingShipment
+      ? await prisma.shipment.update({
           where: { id: existingShipment.id },
           data: {
             courierName: carrier || existingShipment.courierName,
@@ -111,42 +94,29 @@ export async function POST(request: Request) {
             shipDate: shippedAt ? new Date(shippedAt) : existingShipment.shipDate,
             notes: notes ?? existingShipment.notes,
           },
-        });
-      } else {
-        updatedShipment = await prisma.shipment.create({
+        })
+      : await prisma.shipment.create({
           data: {
             shipmentCode,
             orderId: order.id,
             courierName: carrier || "Delhivery Surface",
             trackingNumber: trackingNumber || null,
-            trackingUrl: trackingUrl || (trackingNumber ? `https://www.delhivery.com/track/package/${trackingNumber}` : null),
+            trackingUrl:
+              trackingUrl ||
+              (trackingNumber ? `https://www.delhivery.com/track/package/${trackingNumber}` : null),
             status: status || "SHIPPED",
             shipDate: shippedAt ? new Date(shippedAt) : new Date(),
-            notes: notes || "Dispatched from PrintX Studio additive manufacturing facility.",
+            notes: notes || "Dispatched from PrintX Studio.",
           },
         });
-      }
 
-      await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          shippingStatus: status === "DELIVERED" ? "DELIVERED" : "SHIPPED",
-        },
-      });
-
-      return NextResponse.json({
-        success: true,
-        message: `Shipment for order ${orderNumber} synced to PostgreSQL database.`,
-        shipment: updatedShipment,
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: `Order ${orderNumber} queued for shipment sync.`,
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { shippingStatus: status === "DELIVERED" ? "DELIVERED" : "SHIPPED" },
     });
+
+    return NextResponse.json({ success: true, shipment: updatedShipment });
   } catch (error: any) {
-    console.error("Shipment sync error:", error);
     return NextResponse.json({ error: error.message || "Failed to update shipment" }, { status: 500 });
   }
 }

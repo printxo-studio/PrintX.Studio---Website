@@ -5,16 +5,25 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { INITIAL_CATEGORIES } from "@/lib/mock-data";
 import CategoryZebraCard from "./CategoryZebraCard";
+import CategoryStackMobile from "./CategoryStackMobile";
 
 export default function CategoriesClient() {
+  const [categories, setCategories] = useState<any[]>(INITIAL_CATEGORIES);
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/products")
-      .then((r) => (r.ok ? r.json() : { products: [] }))
-      .then((data) => {
-        if (Array.isArray(data.products)) setProducts(data.products);
+    Promise.all([
+      fetch("/api/categories").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/products").then((r) => (r.ok ? r.json() : { products: [] })),
+    ])
+      .then(([catData, prodData]) => {
+        if (catData?.categories && Array.isArray(catData.categories) && catData.categories.length > 0) {
+          setCategories(catData.categories);
+        }
+        if (Array.isArray(prodData?.products)) {
+          setProducts(prodData.products);
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -41,8 +50,10 @@ export default function CategoriesClient() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5">
-        {INITIAL_CATEGORIES.map((cat) => {
+      <CategoryStackMobile categories={categories} />
+
+      <div className="hidden lg:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5">
+        {categories.map((cat) => {
           const liveCount = products.filter(
             (p) =>
               p.categoryId === cat.id ||
@@ -56,7 +67,7 @@ export default function CategoriesClient() {
               id={cat.id}
               name={cat.name}
               slug={cat.slug}
-              image={cat.image}
+              image={cat.image || cat.imageUrl}
               itemCount={liveCount}
               loadingCount={loading}
             />

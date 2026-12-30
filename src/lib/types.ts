@@ -75,6 +75,7 @@ export interface CartItem {
   productId: string;
   product: Product;
   quantity: number;
+  selectedMaterial?: string | null;
   selectedColor?: string | null;
   notes?: string | null;
 }

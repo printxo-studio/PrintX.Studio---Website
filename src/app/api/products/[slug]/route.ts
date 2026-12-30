@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> }
@@ -9,20 +11,84 @@ export async function GET(
     const { slug } = await params;
     const p = await prisma.product.findFirst({
       where: {
-        OR: [
-          { slug: slug },
-          { id: slug },
-        ],
+        OR: [{ slug }, { id: slug }],
         isPublished: true,
       },
       include: {
         versions: true,
+        categoryRef: true,
+        variants: {
+          where: { isAvailable: true },
+          include: { color: true },
+        },
+        reviews: {
+          where: { isPublished: true },
+          select: { rating: true },
+        },
       },
     });
 
     if (!p) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
+
+    // Increment product viewCount non-blocking
+    prisma.product
+      .update({
+        where: { id: p.id },
+        data: { viewCount: { increment: 1 } },
+      })
+      .catch(() => {});
+
+    // Fetch compatible material-colour matrix from WebsiteMaterial & WebsiteColorMaterial
+    const [materials, links] = await Promise.all([
+      prisma.websiteMaterial.findMany({
+        where: { isActive: true, isAvailable: true },
+        orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+      }),
+      prisma.websiteColorMaterial.findMany({
+        where: { isAvailable: true },
+        include: { material: true, color: true },
+      }),
+    ]);
+
+    const allowedMaterialCodes =
+      Array.isArray(p.allowedMaterials) && (p.allowedMaterials as any[]).length > 0
+        ? (p.allowedMaterials as string[])
+        : [p.materialName || "PLA"];
+
+    const parsedColors =
+      Array.isArray(p.colorOptions) && (p.colorOptions as any[]).length > 0
+        ? (p.colorOptions as string[])
+        : [];
+
+    // Build material -> valid colors mapping so customers cannot choose unsupported combinations
+    const materialOptions = materials
+      .filter((m) =>
+        allowedMaterialCodes.some(
+          (am) => am.toUpperCase() === m.code.toUpperCase() || am.toUpperCase().startsWith(m.code.toUpperCase())
+        )
+      )
+      .map((m) => {
+        const compatibleColors = links
+          .filter((l) => l.materialId === m.id && l.color?.isActive)
+          .filter((l) => parsedColors.length === 0 || parsedColors.includes(l.color.name))
+          .map((l) => ({
+            id: l.color.id,
+            name: l.color.name,
+            hexCode: l.color.hexCode,
+            isMulticolour: l.color.isMulticolour,
+            multicolourHexes: l.color.multicolourHexes,
+            additionalCharge: l.additionalCharge + m.additionalCharge,
+          }));
+        return {
+          code: m.code,
+          name: m.name,
+          additionalCharge: m.additionalCharge,
+          supportsMulticolour: m.supportsMulticolour,
+          colors: compatibleColors,
+        };
+      });
 
     const parsedImages = Array.isArray(p.images)
       ? (p.images as any[]).map((img: any, idx: number) => ({
@@ -35,40 +101,49 @@ export async function GET(
       ? [{ id: `img-${p.id}-0`, url: p.imageUrl, altText: p.name, sortOrder: 0 }]
       : [{ id: `img-${p.id}-0`, url: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800", altText: p.name, sortOrder: 0 }];
 
-    const parsedColors = Array.isArray(p.colorOptions)
-      ? (p.colorOptions as string[])
-      : ["Matte Black", "Studio Crimson", "Signal White", "Anthracite Grey"];
-
     const activeVersion = p.versions?.find((v) => v.active) || p.versions?.[0];
+    const pubReviews = p.reviews || [];
+    const avgRating =
+      pubReviews.length > 0
+        ? Math.round((pubReviews.reduce((s, r) => s + r.rating, 0) / pubReviews.length) * 10) / 10
+        : 5.0;
+
+    const catName = p.categoryRef?.name || p.category || "Functional & Engineering";
+    const catSlug = p.categoryRef?.slug || catName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
     const formatted = {
       id: p.id,
       name: p.name,
       slug: p.slug || slug,
       sku: p.sku,
-      shortDescription: p.description || "Precision engineered 3D printed component manufactured by PrintX Studio.",
+      shortDescription: p.shortDescription || p.description || "Precision engineered 3D printed component manufactured by PrintX Studio.",
       fullDescription: p.description || "Manufactured with industrial-grade additive manufacturing technology at PrintX Studio.",
       price: p.sellingPrice || 999,
-      salePrice: null,
-      costPrice: p.productionCost || 250,
+      salePrice: p.salePrice ?? null,
       stockQuantity: p.stockQuantity ?? 50,
+      stockVisibility: p.stockVisibility !== false,
       lowStockThreshold: 5,
-      material: p.materialName || "PLA+",
-      colorOptions: parsedColors,
+      material: p.materialName || "PLA",
+      allowedMaterials: allowedMaterialCodes,
+      materialOptions,
+      colorOptions: parsedColors.length > 0 ? parsedColors : ["Matte Black", "Signal White"],
+      variants: p.variants || [],
       dimensions: p.dimensions || "120 x 85 x 65 mm",
+      specifications: p.specifications || null,
+      relatedProductIds: Array.isArray(p.relatedProductIds) ? p.relatedProductIds : [],
       productionTimeDays: Math.ceil(Number(p.standardPrintTimeHours || 4) / 8) || 2,
-      isFeatured: true,
+      isFeatured: Boolean(p.isFeatured),
       isActive: p.isPublished,
-      categoryId: (p.category || "engineering").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      categoryId: p.categoryId || catSlug,
       category: {
-        id: (p.category || "engineering").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-        name: p.category || "Functional & Engineering",
-        slug: (p.category || "engineering").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        id: p.categoryId || catSlug,
+        name: catName,
+        slug: catSlug,
         isActive: true,
       },
       images: parsedImages,
-      rating: 4.9,
-      reviewsCount: 18,
+      rating: avgRating,
+      reviewsCount: pubReviews.length,
       stlUrl: activeVersion?.stlFileUrl || null,
     };
 

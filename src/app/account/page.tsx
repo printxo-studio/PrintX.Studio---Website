@@ -23,11 +23,11 @@ import {
   AlertCircle,
   Trash2,
 } from "lucide-react";
-import { SAMPLE_CUSTOM_REQUESTS } from "@/lib/mock-data";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useWishlist, useCart } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import OrderTrackingPipeline from "@/components/orders/OrderTrackingPipeline";
+import SwipeableSavedCard from "@/components/account/SwipeableSavedCard";
 
 function AccountDashboardContent() {
   const searchParams = useSearchParams();
@@ -46,8 +46,14 @@ function AccountDashboardContent() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
-  const [customRequests, setCustomRequests] = useState<any[]>(SAMPLE_CUSTOM_REQUESTS);
-  const { wishlistIds, toggleWishlist } = useWishlist();
+  const [customRequests, setCustomRequests] = useState<any[]>([]);
+  const [loadingCustomRequests, setLoadingCustomRequests] = useState(false);
+  const [undoToast, setUndoToast] = useState<{
+    message: string;
+    product: any;
+    type: "cart" | "delete";
+  } | null>(null);
+  const { wishlistIds, removeFromWishlist, addToWishlist } = useWishlist();
   const { addItem } = useCart();
 
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -78,19 +84,64 @@ function AccountDashboardContent() {
         if (Array.isArray(data.products)) setCatalogProducts(data.products);
       })
       .catch(() => {});
-
-    try {
-      const localReqs = JSON.parse(localStorage.getItem("printxo_custom_requests") || "[]");
-      if (Array.isArray(localReqs) && localReqs.length > 0) {
-        const seen = new Set(localReqs.map((r: any) => r.requestNumber));
-        const merged = [
-          ...localReqs,
-          ...SAMPLE_CUSTOM_REQUESTS.filter((s) => !seen.has(s.requestNumber)),
-        ];
-        setCustomRequests(merged);
-      }
-    } catch (e) {}
   }, []);
+
+  const fetchCustomRequests = async () => {
+    if (!customer) return;
+    setLoadingCustomRequests(true);
+    try {
+      const res = await fetch("/api/account/custom-requests");
+      if (res.ok) {
+        const data = await res.json();
+        setCustomRequests(Array.isArray(data.requests) ? data.requests : []);
+      }
+    } catch {} finally {
+      setLoadingCustomRequests(false);
+    }
+  };
+
+  useEffect(() => {
+    if (customer) {
+      fetchCustomRequests();
+    }
+  }, [customer]);
+
+  const handleSavedMoveToCart = async (product: any) => {
+    addItem(product, 1);
+    await removeFromWishlist(product.id);
+    setUndoToast({ message: `Moved "${product.name}" to cart`, product, type: "cart" });
+    setTimeout(() => setUndoToast(null), 4500);
+  };
+
+  const handleSavedDelete = async (product: any) => {
+    await removeFromWishlist(product.id);
+    setUndoToast({ message: `Removed "${product.name}" from saved`, product, type: "delete" });
+    setTimeout(() => setUndoToast(null), 4500);
+  };
+
+  const handleUndoSaved = async () => {
+    if (!undoToast) return;
+    await addToWishlist(undoToast.product.id);
+    setUndoToast(null);
+  };
+
+  const handleQuoteDecision = async (quoteId: string, action: "ACCEPT" | "REJECT" | "CONVERT_TO_ORDER") => {
+    const res = await fetch("/api/account/custom-requests", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quoteId, action }),
+    });
+    const d = await res.json();
+    if (res.ok) {
+      fetchCustomRequests();
+      if (action === "CONVERT_TO_ORDER") {
+        fetchOrders();
+        setActiveTab("orders");
+      }
+    } else {
+      alert(d.error || "Failed to update quote");
+    }
+  };
 
   useEffect(() => {
     if (customer) {
@@ -206,51 +257,12 @@ function AccountDashboardContent() {
             ) : (
               <div className="space-y-2.5">
                 {wishlistedProducts.map((p) => (
-                  <div
+                  <SwipeableSavedCard
                     key={p.id}
-                    className="app-card p-3.5 flex items-center justify-between gap-3"
-                  >
-                    <Link
-                      href={`/products/${p.slug}`}
-                      className="flex items-center gap-3 min-w-0 flex-1"
-                    >
-                      <div className="relative w-14 h-14 rounded-[14px] overflow-hidden bg-[var(--bg-input)] shrink-0">
-                        <Image
-                          src={p.images?.[0]?.url || "/logo-icon.png"}
-                          alt={p.name}
-                          fill
-                          className="object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[var(--ink)] truncate">
-                          {p.name}
-                        </p>
-                        <p className="text-xs text-[var(--ink-muted)]">
-                          {p.material} • {formatCurrency(p.salePrice ?? p.price)}
-                        </p>
-                      </div>
-                    </Link>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => addItem(p, 1)}
-                        className="min-h-[44px] px-4 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-1.5"
-                      >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>Add</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleWishlist(p.id)}
-                        aria-label={`Remove ${p.name} from saved`}
-                        className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:text-[#B42318] flex items-center justify-center"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
+                    product={p}
+                    onMoveToCart={handleSavedMoveToCart}
+                    onDelete={handleSavedDelete}
+                  />
                 ))}
               </div>
             )}
@@ -471,91 +483,141 @@ function AccountDashboardContent() {
         </div>
       )}
 
-      {/* TAB 2: CUSTOM QUOTES (Clean List Rows) */}
+      {/* TAB 2: CUSTOM QUOTES (Live from PostgreSQL) */}
       {activeTab === "quotes" && (
         <div className="space-y-3">
-          {customRequests.map((req) => (
-            <div key={req.id} className="app-card p-5 sm:p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-bold text-[var(--ink)]">
-                      {req.projectTitle}
-                    </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--tile-lilac)] text-[var(--ink)]">
-                      {req.status}
+          {loadingCustomRequests ? (
+            <div className="app-card p-10 text-center text-xs text-[var(--ink-muted)]">
+              Loading custom requests &amp; quotes...
+            </div>
+          ) : customRequests.length === 0 ? (
+            <div className="app-card p-10 text-center space-y-3">
+              <Layers className="w-8 h-8 text-[var(--ink-muted)] mx-auto" />
+              <h3 className="text-base font-bold text-[var(--ink)]">No custom print requests yet</h3>
+              <Link
+                href="/custom-print"
+                className="inline-flex min-h-[44px] items-center px-5 rounded-full app-pill-accent text-xs font-semibold"
+              >
+                Start custom print
+              </Link>
+            </div>
+          ) : (
+            customRequests.map((req) => (
+              <div key={req.id} className="app-card p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-bold text-[var(--ink)]">
+                        {req.projectTitle}
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--tile-lilac)] text-[var(--ink)]">
+                        {req.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--ink-muted)] font-mono mt-0.5">
+                      {req.requestNumber} • {formatDate(req.createdAt)}
+                      {req.quote ? ` • Quote ${req.quote.quoteNumber}` : ""}
+                    </p>
+                  </div>
+
+                  {req.quote && (
+                    <div className="sm:text-right">
+                      <span className="text-[11px] text-[var(--ink-muted)] block">
+                        Quoted total ({req.quote.status})
+                      </span>
+                      <span className="text-lg font-bold text-[var(--ink)]">
+                        {formatCurrency(req.quote.grandTotal)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
+                    <span className="text-[var(--ink-muted)] block">Material &amp; finish</span>
+                    <strong className="text-[var(--ink)] block">
+                      {req.preferredMaterial}
+                    </strong>
+                    <span className="text-[var(--ink-muted)]">
+                      {req.preferredColor || "Default"} • Qty {req.quantity}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--ink-muted)] font-mono mt-0.5">
-                    {req.requestNumber} • {formatDate(req.createdAt)}
-                  </p>
+
+                  <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
+                    <span className="text-[var(--ink-muted)] block">CAD / reference files</span>
+                    {(req.files || []).length === 0 ? (
+                      <p className="font-semibold text-[var(--ink)]">Design-assisted request</p>
+                    ) : (
+                      req.files.map((f: any, i: number) => (
+                        <p key={i} className="font-semibold text-[var(--ink)] truncate">
+                          {f.filename}
+                        </p>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
+                    <span className="text-[var(--ink-muted)] block">Delivery estimate</span>
+                    <strong className="text-[var(--ink)] block">
+                      {req.quote?.deliveryEstimate || "3-5 business days"}
+                    </strong>
+                    <span className="text-[var(--ink-muted)]">Optical QC included</span>
+                  </div>
                 </div>
 
                 {req.quote && (
-                  <div className="sm:text-right">
-                    <span className="text-[11px] text-[var(--ink-muted)] block">
-                      Quoted total
-                    </span>
-                    <span className="text-lg font-bold text-[var(--ink)]">
-                      {formatCurrency(req.quote.totalAmount)}
-                    </span>
+                  <div className="p-4 rounded-[16px] bg-[var(--bg-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[var(--ink)]">
+                        Quote status: {req.quote.status}
+                      </p>
+                      <p className="text-[var(--ink-muted)]">
+                        Valid until {formatDate(req.quote.validUntil)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {["DRAFT", "SENT", "VIEWED"].includes(req.quote.status) && req.quote.grandTotal > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleQuoteDecision(req.quote.id, "ACCEPT")}
+                            className="min-h-[44px] px-4 rounded-full app-pill-accent font-semibold"
+                          >
+                            Approve quote
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleQuoteDecision(req.quote.id, "REJECT")}
+                            className="min-h-[44px] px-4 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-semibold text-[var(--ink)]"
+                          >
+                            Decline
+                          </button>
+                        </>
+                      )}
+                      {req.quote.status === "ACCEPTED" && !req.order && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuoteDecision(req.quote.id, "CONVERT_TO_ORDER")}
+                          className="min-h-[44px] px-5 rounded-full app-pill-accent font-semibold"
+                        >
+                          Convert to order
+                        </button>
+                      )}
+                      {req.order && (
+                        <span className="px-3 py-2 rounded-full bg-emerald-500/15 text-emerald-700 font-semibold">
+                          Order {req.order.orderNumber} ({req.order.overallStatus})
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
-                  <span className="text-[var(--ink-muted)] block">Material &amp; finish</span>
-                  <strong className="text-[var(--ink)] block">
-                    {req.preferredMaterial}
-                  </strong>
-                  <span className="text-[var(--ink-muted)]">
-                    {req.preferredColor || "Default"} • Qty {req.quantity}
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
-                  <span className="text-[var(--ink-muted)] block">CAD files</span>
-                  {req.files?.map((f: any, i: number) => (
-                    <p key={i} className="font-semibold text-[var(--ink)] truncate">
-                      {f.filename}
-                    </p>
-                  ))}
-                </div>
-
-                <div className="p-3.5 rounded-[16px] bg-[var(--bg-canvas)] space-y-1">
-                  <span className="text-[var(--ink-muted)] block">Lead time</span>
-                  <strong className="text-[var(--ink)] block">
-                    {req.quote?.productionTimeDays || 3} business days
-                  </strong>
-                  <span className="text-[var(--ink-muted)]">Optical QC included</span>
-                </div>
-              </div>
-
-              {req.quote && (
-                <div className="p-4 rounded-[16px] bg-[var(--bg-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="space-y-1">
-                    <p className="font-semibold text-[var(--ink)]">
-                      Studio note: {req.quote.adminMessage}
-                    </p>
-                    <p className="text-[var(--ink-muted)]">
-                      Valid until {formatDate(req.quote.validUntil)}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/checkout?quoteId=${req.quote.id}&amount=${req.quote.totalAmount}`}
-                    className="min-h-[44px] px-5 rounded-full app-pill-accent font-semibold inline-flex items-center justify-center shrink-0"
-                  >
-                    Accept quote
-                  </Link>
-                </div>
-              )}
-            </div>
-          ))}
+            ))
+          )}
         </div>
       )}
 
-      {/* TAB 3: SAVED WISHLIST (Clean List Rows) */}
+      {/* TAB 3: SAVED WISHLIST (Mobile Swipe Right -> Cart, Swipe Left -> Remove) */}
       {activeTab === "wishlist" && (
         <div className="space-y-3">
           {wishlistedProducts.length === 0 ? (
@@ -574,54 +636,30 @@ function AccountDashboardContent() {
             </div>
           ) : (
             wishlistedProducts.map((p) => (
-              <div
+              <SwipeableSavedCard
                 key={p.id}
-                className="app-card p-3.5 sm:p-4 flex items-center justify-between gap-3"
-              >
-                <Link
-                  href={`/products/${p.slug}`}
-                  className="flex items-center gap-3.5 min-w-0 flex-1"
-                >
-                  <div className="relative w-16 h-16 rounded-[16px] overflow-hidden bg-[var(--bg-input)] shrink-0">
-                    <Image
-                      src={p.images?.[0]?.url || p.imageUrl || "/logo-icon.png"}
-                      alt={p.name}
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--ink)] truncate">{p.name}</p>
-                    <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                      {p.material} •{" "}
-                      <strong className="text-[var(--ink)]">
-                        {formatCurrency(p.salePrice ?? p.price)}
-                      </strong>
-                    </p>
-                  </div>
-                </Link>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => addItem(p, 1)}
-                    className="min-h-[44px] px-4 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Move to cart</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleWishlist(p.id)}
-                    aria-label={`Remove ${p.name} from saved`}
-                    className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:text-[#B42318] flex items-center justify-center"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+                product={p}
+                onMoveToCart={handleSavedMoveToCart}
+                onDelete={handleSavedDelete}
+              />
             ))
           )}
+        </div>
+      )}
+
+      {undoToast && (
+        <div
+          role="status"
+          className="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-full bg-[#171617] text-white text-xs font-semibold shadow-xl flex items-center gap-3"
+        >
+          <span>{undoToast.message}</span>
+          <button
+            type="button"
+            onClick={handleUndoSaved}
+            className="px-3 py-1 rounded-full bg-[var(--accent)] text-white font-bold"
+          >
+            Undo
+          </button>
         </div>
       )}
 

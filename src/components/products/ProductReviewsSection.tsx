@@ -199,7 +199,7 @@ export default function ProductReviewsSection({ slug, productName }: ProductRevi
             {submitSuccess && (
               <div className="p-3 rounded-[14px] bg-emerald-500/15 text-emerald-700 text-xs flex items-center gap-2">
                 <Check className="w-4 h-4 shrink-0" />
-                <span>Thank you! Your review has been published.</span>
+                <span>Thank you! Your review has been submitted for moderation and will appear once approved.</span>
               </div>
             )}
 

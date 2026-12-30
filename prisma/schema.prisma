@@ -38,6 +38,8 @@ model Customer {
   source       String?   @default("Website Storefront")
   rating       Float     @default(5.0)
   status       String    @default("ACTIVE")
+  isDeactivated Boolean  @default(false)
+  lastActivityAt DateTime?
   notes        String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -47,6 +49,11 @@ model Customer {
   payments     Payment[]
   leads        Lead[]
   quotes       Quote[]
+  wishlistItems WishlistItem[]
+  customPrintRequests CustomPrintRequest[]
+  reviews      Review[]
+  activities   WebsiteActivity[]
+  enquiries    WebsiteEnquiry[]
 }
 
 model Lead {
@@ -73,17 +80,26 @@ model Product {
   sku                    String           @unique
   name                   String
   category               String?
+  categoryId             String?
+  categoryRef            Category?        @relation(fields: [categoryId], references: [id])
   productType            String           @default("STANDARD")
+  shortDescription       String?
   description            String?
   status                 String           @default("ACTIVE")
   currentVersion         String           @default("1.0")
   isPublished            Boolean          @default(true)
+  isFeatured             Boolean          @default(false)
+  stockVisibility        Boolean          @default(true)
   stockQuantity          Int              @default(50)
   slug                   String?          @unique
   imageUrl               String?
   images                 Json?
   colorOptions           Json?
   dimensions             String?
+  specifications         Json?
+  allowedMaterials       Json?
+  relatedProductIds      Json?
+  viewCount              Int              @default(0)
 
   materialName           String?
   recommendedPrinter     String?
@@ -96,6 +112,7 @@ model Product {
   standardFilamentGrams  Float            @default(0)
 
   sellingPrice           Float            @default(0)
+  salePrice              Float?
   productionCost         Float            @default(0)
   estimatedMargin        Float            @default(0)
 
@@ -106,6 +123,9 @@ model Product {
   orderItems             OrderItem[]
   reviews                Review[]
   quoteItems             QuoteItem[]
+  variants               ProductVariant[]
+  wishlistItems          WishlistItem[]
+  activities             WebsiteActivity[]
 }
 
 model ProductVersion {
@@ -145,6 +165,9 @@ model Order {
   
   shippingAddress  String?
   shippingMethod   String?     @default("Standard Surface")
+  couponCode       String?
+  source           String      @default("WEBSITE")
+  customerNotes    String?
   notes            String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
@@ -152,22 +175,25 @@ model Order {
   items            OrderItem[]
   invoices         Invoice[]
   shipments        Shipment[]
+  customRequests   CustomPrintRequest[]
 }
 
 model OrderItem {
-  id          String   @id @default(cuid())
-  orderId     String
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId   String?
-  product     Product? @relation(fields: [productId], references: [id])
-  name        String
-  sku         String?
-  description String?
-  quantity    Int      @default(1)
-  unitPrice   Float    @default(0)
-  discount    Float    @default(0)
-  taxRate     Float    @default(18.0)
-  lineTotal   Float    @default(0)
+  id               String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String?
+  product          Product? @relation(fields: [productId], references: [id])
+  name             String
+  sku              String?
+  description      String?
+  selectedMaterial String?
+  selectedColor    String?
+  quantity         Int      @default(1)
+  unitPrice        Float    @default(0)
+  discount         Float    @default(0)
+  taxRate          Float    @default(18.0)
+  lineTotal        Float    @default(0)
 }
 
 model Shipment {
@@ -267,15 +293,23 @@ model Coupon {
 }
 
 model Review {
-  id           String   @id @default(cuid())
-  productId    String
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  rating       Int      @default(5)
-  reviewerName String
-  comment      String?
-  source       String   @default("WEBSITE")
-  feedbackType String?  @default("GENERAL")
-  createdAt    DateTime @default(now())
+  id             String    @id @default(cuid())
+  productId      String
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer? @relation(fields: [customerId], references: [id])
+  rating         Int       @default(5)
+  reviewerName   String
+  comment        String?
+  images         Json?
+  source         String    @default("WEBSITE")
+  feedbackType   String?   @default("GENERAL")
+  status         String    @default("PENDING")
+  isVerified     Boolean   @default(false)
+  isPublished    Boolean   @default(false)
+  moderatedAt    DateTime?
+  moderationNote String?
+  createdAt      DateTime  @default(now())
 
   @@index([productId])
 }
@@ -328,6 +362,7 @@ model Quote {
 
   items            QuoteItem[]
   orders           Order[]
+  customPrintRequest CustomPrintRequest?
 }
 
 model QuoteItem {
@@ -346,5 +381,211 @@ model QuoteItem {
   material       String?
   printTimeHours Float?
   filamentGrams  Float?
+}
+
+model Category {
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  description    String?
+  imageUrl       String?
+  displayOrder   Int        @default(0)
+  parentId       String?
+  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryTree")
+  isActive       Boolean    @default(true)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  products       Product[]
+}
+
+model WebsiteMaterial {
+  id                  String                 @id @default(cuid())
+  code                String                 @unique
+  name                String
+  description         String?
+  properties          Json?
+  imageUrl            String?
+  additionalCharge    Float                  @default(0)
+  priceMultiplier     Float                  @default(1.0)
+  supportsMulticolour Boolean                @default(false)
+  isAvailable         Boolean                @default(true)
+  displayOrder        Int                    @default(0)
+  isActive            Boolean                @default(true)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  colorLinks          WebsiteColorMaterial[]
+}
+
+model WebsiteColor {
+  id               String                 @id @default(cuid())
+  name             String
+  code             String                 @unique
+  hexCode          String                 @default("#171617")
+  previewUrl       String?
+  isMulticolour    Boolean                @default(false)
+  multicolourHexes Json?
+  isActive         Boolean                @default(true)
+  displayOrder     Int                    @default(0)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  materialLinks    WebsiteColorMaterial[]
+  productVariants  ProductVariant[]
+}
+
+model WebsiteColorMaterial {
+  id               String          @id @default(cuid())
+  materialId       String
+  material         WebsiteMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  colorId          String
+  color            WebsiteColor    @relation(fields: [colorId], references: [id], onDelete: Cascade)
+  isAvailable      Boolean         @default(true)
+  additionalCharge Float           @default(0)
+
+  @@unique([materialId, colorId])
+}
+
+model ProductVariant {
+  id            String        @id @default(cuid())
+  productId     String
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  materialCode  String
+  colorId       String?
+  color         WebsiteColor? @relation(fields: [colorId], references: [id])
+  colorName     String
+  colorHex      String?
+  isMulticolour Boolean       @default(false)
+  priceDelta    Float         @default(0)
+  stockQuantity Int           @default(25)
+  isAvailable   Boolean       @default(true)
+  skuSuffix     String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([productId])
+}
+
+model WishlistItem {
+  id                String    @id @default(cuid())
+  customerId        String?
+  customer          Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sessionId         String?
+  productId         String
+  product           Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  preferredMaterial String?
+  preferredColor    String?
+  createdAt         DateTime  @default(now())
+
+  @@unique([customerId, productId])
+  @@index([productId])
+  @@index([sessionId])
+}
+
+model CustomPrintRequest {
+  id                  String            @id @default(cuid())
+  requestNumber       String            @unique
+  customerId          String?
+  customer            Customer?         @relation(fields: [customerId], references: [id])
+  guestName           String?
+  guestEmail          String?
+  guestPhone          String?
+  shippingAddress     String?
+  projectTitle        String
+  description         String
+  intendedUse         String?
+  hasModel            Boolean           @default(true)
+  referenceNotes      String?
+  dimensions          String?
+  preferredMaterial   String            @default("PLA")
+  preferredColor      String?
+  multicolourRequired Boolean           @default(false)
+  multicolourColors   Json?
+  finish              String?
+  quantity            Int               @default(1)
+  targetBudget        Float?
+  deadline            String?
+  estimatedPrice      Float?
+  status              String            @default("SUBMITTED")
+  internalNotes       String?
+  quoteId             String?           @unique
+  quote               Quote?            @relation(fields: [quoteId], references: [id])
+  orderId             String?
+  order               Order?            @relation(fields: [orderId], references: [id])
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  files               CustomPrintFile[]
+}
+
+model CustomPrintFile {
+  id                 String             @id @default(cuid())
+  requestId          String
+  request            CustomPrintRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  filename           String
+  storedFilename     String?
+  fileUrl            String
+  fileFormat         String
+  fileSize           Int                @default(0)
+  estimatedVolumeCm3 Float?
+  boundingBox        Json?
+  fileKind           String             @default("MODEL_3D")
+  createdAt          DateTime           @default(now())
+
+  @@index([requestId])
+}
+
+model WebsiteActivity {
+  id           String    @id @default(cuid())
+  customerId   String?
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  sessionId    String?
+  eventType    String
+  productId    String?
+  product      Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  categorySlug String?
+  material     String?
+  color        String?
+  metadata     Json?
+  createdAt    DateTime  @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([productId])
+  @@index([customerId])
+}
+
+model WebsiteEnquiry {
+  id            String    @id @default(cuid())
+  customerId    String?
+  customer      Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  name          String
+  email         String
+  phone         String?
+  subject       String?
+  message       String
+  source        String    @default("WEBSITE_CONTACT")
+  status        String    @default("NEW")
+  internalNotes String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model WebsiteBanner {
+  id           String   @id @default(cuid())
+  title        String
+  subtitle     String?
+  badgeText    String?
+  ctaText      String?
+  ctaHref      String?
+  imageUrl     String?
+  placement    String   @default("HERO")
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 

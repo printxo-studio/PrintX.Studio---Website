@@ -16,6 +16,7 @@ import { useCart, useWishlist } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import BrandLogo from "./BrandLogo";
 import CartDrawer from "../cart/CartDrawer";
+import SocialMediaDock from "./SocialMediaDock";
 
 function NavbarContent() {
   const pathname = usePathname();
@@ -180,35 +181,39 @@ function NavbarContent() {
         </div>
       </header>
 
-      <aside
-        aria-label="Primary navigation"
-        className="hidden lg:flex fixed left-4 top-1/2 -translate-y-1/2 z-40 flex-col items-center gap-2 p-2 rounded-[32px] app-float-bar"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              aria-current={item.active ? "page" : undefined}
-              title={item.label}
-              className={`relative min-w-[56px] min-h-[56px] px-2 py-2 rounded-[22px] flex flex-col items-center justify-center gap-1 transition-all ${
-                item.active
-                  ? "bg-[var(--accent)] text-white font-semibold shadow-sm"
-                  : "text-white/75 hover:text-white hover:bg-white/10"
-              }`}
-            >
-              <Icon className="w-[18px] h-[18px]" strokeWidth={1.85} />
-              <span className="text-[10px] leading-none whitespace-nowrap">
-                {item.shortLabel}
-              </span>
-              {!item.active && item.badgeCount && item.badgeCount > 0 ? (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--accent)]" />
-              ) : null}
-            </Link>
-          );
-        })}
-      </aside>
+      <div className="hidden lg:flex fixed left-4 top-1/2 -translate-y-1/2 z-40 flex-col items-center gap-3">
+        <aside
+          aria-label="Primary navigation"
+          className="flex flex-col items-center gap-2 p-2 rounded-[32px] app-float-bar"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                aria-current={item.active ? "page" : undefined}
+                title={item.label}
+                className={`relative min-w-[56px] min-h-[56px] px-2 py-2 rounded-[22px] flex flex-col items-center justify-center gap-1 transition-all ${
+                  item.active
+                    ? "bg-[var(--accent)] text-white font-semibold shadow-sm"
+                    : "text-white/75 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                <span className="text-[10px] leading-none whitespace-nowrap">
+                  {item.shortLabel}
+                </span>
+                {!item.active && item.badgeCount && item.badgeCount > 0 ? (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--accent)]" />
+                ) : null}
+              </Link>
+            );
+          })}
+        </aside>
+
+        <SocialMediaDock orientation="vertical" />
+      </div>
 
       <nav
         aria-label="Mobile navigation"

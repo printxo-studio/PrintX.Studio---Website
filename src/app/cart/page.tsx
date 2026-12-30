@@ -35,10 +35,10 @@ export default function CartPage() {
 
   const [couponInput, setCouponInput] = useState("");
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (couponInput.trim()) {
-      applyCoupon(couponInput);
+      await applyCoupon(couponInput);
     }
   };
 
