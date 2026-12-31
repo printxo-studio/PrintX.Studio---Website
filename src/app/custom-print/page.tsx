@@ -323,6 +323,15 @@ export default function CustomPrintPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            {quoteNumber && customer && (
+              <Link
+                href={`/api/quote/${quoteNumber}`}
+                target="_blank"
+                className="flex-1 min-h-[48px] px-5 rounded-full bg-[var(--ink)] text-[var(--bg-surface)] text-sm font-semibold flex items-center justify-center"
+              >
+                View Official Quote
+              </Link>
+            )}
             <Link
               href="/account?tab=quotes"
               className="flex-1 min-h-[48px] px-5 rounded-full app-pill-accent text-sm font-semibold flex items-center justify-center"

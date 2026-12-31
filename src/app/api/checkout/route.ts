@@ -405,7 +405,7 @@ export async function POST(request: Request) {
       }
 
       return { newOrder, newInvoice };
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     return NextResponse.json({
       success: true,

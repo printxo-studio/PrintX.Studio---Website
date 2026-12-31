@@ -639,6 +639,14 @@ function AccountDashboardContent() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={`/api/quote/${req.quote.quoteNumber}`}
+                        target="_blank"
+                        className="min-h-[44px] px-4 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:border-[var(--border-strong)]"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>View Quote</span>
+                      </Link>
                       {["DRAFT", "SENT", "VIEWED"].includes(req.quote.status) && req.quote.grandTotal > 0 && (
                         <>
                           <button
