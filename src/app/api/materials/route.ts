@@ -79,28 +79,32 @@ export async function GET() {
       colorStock[sw.code] = { status, remainingGrams: Math.round(totalGrams) };
     }
 
-    const formattedMaterials = materials.map((m) => ({
-      id: m.id,
-      code: m.code,
-      name: m.name,
-      description: m.description,
-      properties: m.properties,
-      imageUrl: m.imageUrl,
-      additionalCharge: m.additionalCharge,
-      priceMultiplier: m.priceMultiplier,
-      supportsMulticolour: m.supportsMulticolour,
-      supportedColors: m.colorLinks
-        .filter((cl) => cl.color?.isActive)
-        .map((cl) => ({
-          id: cl.color.id,
-          name: cl.color.name,
-          code: cl.color.code,
-          hexCode: cl.color.hexCode,
-          isMulticolour: cl.color.isMulticolour,
-          multicolourHexes: cl.color.multicolourHexes,
-          additionalCharge: cl.additionalCharge,
-        })),
-    }));
+    const formattedMaterials = materials.map((m) => {
+      const codeUpper = m.code.toUpperCase();
+      const supportsMulti = codeUpper.startsWith("PLA") || codeUpper.startsWith("PETG");
+      return {
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        description: m.description,
+        properties: m.properties,
+        imageUrl: m.imageUrl,
+        additionalCharge: m.additionalCharge,
+        priceMultiplier: m.priceMultiplier,
+        supportsMulticolour: supportsMulti,
+        supportedColors: m.colorLinks
+          .filter((cl) => cl.color?.isActive && (supportsMulti || !cl.color.isMulticolour))
+          .map((cl) => ({
+            id: cl.color.id,
+            name: cl.color.name,
+            code: cl.color.code,
+            hexCode: cl.color.hexCode,
+            isMulticolour: cl.color.isMulticolour,
+            multicolourHexes: cl.color.multicolourHexes,
+            additionalCharge: cl.additionalCharge,
+          })),
+      };
+    });
 
     return NextResponse.json({
       success: true,

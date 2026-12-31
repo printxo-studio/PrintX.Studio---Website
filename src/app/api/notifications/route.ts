@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export interface StoreNotification {
   id: string;
-  type: "SALE" | "COUPON" | "OFFER" | "ORDER" | "QUOTE";
+  type: "SALE" | "COUPON" | "OFFER" | "ALERT" | "ORDER" | "QUOTE";
   title: string;
   message: string;
   href?: string;
@@ -20,7 +20,7 @@ export async function GET() {
     const session = await getServerSession();
     const now = new Date();
 
-    const [coupons, saleProducts, banners, storefrontRow] = await Promise.all([
+    const [coupons, saleProducts, banners, storefrontRow, liveAlertsRow] = await Promise.all([
       prisma.coupon.findMany({
         where: { isActive: true },
         orderBy: { value: "desc" },
@@ -48,29 +48,60 @@ export async function GET() {
         take: 3,
       }),
       prisma.setting.findUnique({ where: { key: "WEBSITE_STOREFRONT_CONFIG" } }),
+      prisma.setting.findUnique({ where: { key: "WEBSITE_LIVE_ALERTS" } }),
     ]);
 
     const notifications: StoreNotification[] = [];
 
-    // 1. Live announcement text from BOS Storefront settings
+    // 1. BOS-managed Real-Time Alerts & Offers (highest priority)
+    if (liveAlertsRow?.value) {
+      try {
+        const parsedAlerts = JSON.parse(liveAlertsRow.value);
+        if (Array.isArray(parsedAlerts)) {
+          for (const al of parsedAlerts) {
+            if (!al?.isActive) continue;
+            const stamp = al.updatedAt || al.createdAt || now.toISOString();
+            notifications.push({
+              id: `bos-alert-${al.id}-${stamp}`,
+              type:
+                al.type === "ALERT"
+                  ? "ALERT"
+                  : al.type === "FLASH_SALE"
+                  ? "SALE"
+                  : al.type === "COUPON"
+                  ? "COUPON"
+                  : "OFFER",
+              title: al.title,
+              message: al.message || "Limited-time studio update",
+              href: al.ctaHref || "/products",
+              couponCode: al.couponCode || undefined,
+              badge: al.badgeText || (al.type === "ALERT" ? "Alert" : "Offer"),
+              createdAt: stamp,
+            });
+          }
+        }
+      } catch {}
+    }
+
+    // 2. Live announcement text from BOS Storefront settings
     if (storefrontRow?.value) {
       try {
         const cfg = JSON.parse(storefrontRow.value);
         if (cfg.announcementText && String(cfg.announcementText).trim()) {
           notifications.push({
-            id: "storefront-announcement",
+            id: `storefront-announcement-${storefrontRow.updatedAt.toISOString()}`,
             type: "OFFER",
             title: "Studio announcement",
             message: String(cfg.announcementText).trim(),
             href: "/products",
             badge: "Offer",
-            createdAt: now.toISOString(),
+            createdAt: storefrontRow.updatedAt.toISOString(),
           });
         }
       } catch {}
     }
 
-    // 2. Active coupons / discount codes
+    // 3. Active coupons / discount codes
     for (const c of coupons) {
       if (c.validFrom && now < c.validFrom) continue;
       if (c.validTo && now > c.validTo) continue;
@@ -93,13 +124,13 @@ export async function GET() {
       });
     }
 
-    // 3. Live sale price drops
+    // 4. Live sale price drops
     for (const p of saleProducts) {
       if (!p.salePrice || p.salePrice >= p.sellingPrice) continue;
       const pct = Math.round(((p.sellingPrice - p.salePrice) / p.sellingPrice) * 100);
       if (pct <= 0) continue;
       notifications.push({
-        id: `sale-${p.id}`,
+        id: `sale-${p.id}-${p.salePrice}`,
         type: "SALE",
         title: `${pct}% OFF — ${p.name}`,
         message: `Now ₹${p.salePrice.toLocaleString("en-IN")} (was ₹${p.sellingPrice.toLocaleString("en-IN")})`,
@@ -109,7 +140,7 @@ export async function GET() {
       });
     }
 
-    // 4. Active promotional banners
+    // 5. Active promotional banners
     for (const b of banners) {
       notifications.push({
         id: `banner-${b.id}`,
@@ -122,7 +153,7 @@ export async function GET() {
       });
     }
 
-    // 5. Personalized order / quote notifications if logged in
+    // 6. Personalized order / quote notifications if logged in
     if (session?.customerId) {
       const [recentOrders, activeQuotes] = await Promise.all([
         prisma.order.findMany({
@@ -185,10 +216,18 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      notifications,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        notifications,
+        serverTime: now.toISOString(),
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
   } catch (error: any) {
     return NextResponse.json(
       { success: false, notifications: [], error: error.message },

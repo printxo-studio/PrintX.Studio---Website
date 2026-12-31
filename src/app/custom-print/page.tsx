@@ -128,15 +128,35 @@ export default function CustomPrintPage() {
     { id: "c2", name: "Signal White", hexCode: "#F5F5F5" },
   ];
 
+  const supportsMulticolourForMaterial = (code: string) => {
+    const upper = (code || "").trim().toUpperCase();
+    return upper.startsWith("PLA") || upper.startsWith("PETG");
+  };
+
+  const canMulticolour = supportsMulticolourForMaterial(preferredMaterial);
+
   const handleMaterialSelect = (mat: MaterialItem) => {
     setPreferredMaterial(mat.code);
-    if (!mat.supportsMulticolour) setMulticolourRequired(false);
+    const allowedMulti = supportsMulticolourForMaterial(mat.code);
+    if (!allowedMulti) {
+      setMulticolourRequired(false);
+      if (colorMode === "MULTICOLOUR") {
+        setColorMode("SINGLE");
+      }
+    }
     if (mat.supportedColors && mat.supportedColors.length > 0) {
       const valid = mat.supportedColors.find((c) => c.name === preferredColor);
-      if (!valid) {
-        setPreferredColor(mat.supportedColors[0].name);
-        setSelectedColorHex(mat.supportedColors[0].hexCode || "#171617");
+      if (!valid || (!allowedMulti && colorMode === "MULTICOLOUR")) {
+        const firstSingle =
+          mat.supportedColors.find((c) => !c.isMulticolour) || mat.supportedColors[0];
+        if (firstSingle) {
+          setPreferredColor(firstSingle.name);
+          setSelectedColorHex(firstSingle.hexCode || "#171617");
+        }
       }
+    } else if (!allowedMulti && colorMode === "MULTICOLOUR") {
+      setPreferredColor("Matte Black");
+      setSelectedColorHex("#171617");
     }
   };
 
@@ -602,7 +622,7 @@ export default function CustomPrintPage() {
                             <span className="text-sm font-bold text-[var(--ink)]">
                               {mat.code} — {mat.name}
                             </span>
-                            {mat.supportsMulticolour && (
+                            {supportsMulticolourForMaterial(mat.code) && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--tile-pink)] text-[var(--ink)]">
                                 Multicolour
                               </span>
@@ -639,20 +659,27 @@ export default function CustomPrintPage() {
                         {
                           id: "MULTICOLOUR" as const,
                           label: "Multicolour",
-                          sub: "Based on reference image",
+                          sub: canMulticolour
+                            ? "Based on reference image"
+                            : "PLA & PETG only",
+                          disabled: !canMulticolour,
                         },
                         {
                           id: "CUSTOM" as const,
                           label: "Custom Colour",
                           sub: "Bambu Lab chart & stock",
+                          disabled: false,
                         },
                       ].map((modeOpt) => {
                         const active = colorMode === modeOpt.id;
+                        const isDisabled = Boolean((modeOpt as any).disabled);
                         return (
                           <button
                             key={modeOpt.id}
                             type="button"
+                            disabled={isDisabled}
                             onClick={() => {
+                              if (isDisabled) return;
                               setColorMode(modeOpt.id);
                               if (modeOpt.id === "MULTICOLOUR") {
                                 setMulticolourRequired(true);
@@ -673,7 +700,9 @@ export default function CustomPrintPage() {
                               }
                             }}
                             className={`text-left px-3 py-2.5 rounded-[14px] border-2 transition-all ${
-                              active
+                              isDisabled
+                                ? "border-transparent bg-[var(--bg-canvas)]/50 text-[var(--ink-muted)] opacity-45 cursor-not-allowed"
+                                : active
                                 ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--ink)]"
                                 : "border-transparent bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                             }`}

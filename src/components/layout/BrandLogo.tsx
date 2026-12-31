@@ -6,15 +6,22 @@ interface BrandLogoProps {
 }
 
 export default function BrandLogo({ size = "md" }: BrandLogoProps) {
-  const imgHeight = size === "sm" ? "h-9" : "h-10 sm:h-11";
+  const iconSize = size === "sm" ? "w-7 h-7" : "w-8 h-8 sm:w-9 sm:h-9";
+  const textSize = size === "sm" ? "text-base" : "text-lg sm:text-xl";
 
   return (
-    <span className="inline-flex items-center">
+    <span className="inline-flex items-center gap-2 shrink-0 select-none">
       <img
-        src="/logo.png?v=4"
-        alt="LAYERS 3D"
-        className={`${imgHeight} w-auto max-w-[160px] object-contain block`}
+        src="/logo-icon.png?v=4"
+        alt="Layers 3D logo"
+        className={`${iconSize} object-contain block shrink-0`}
       />
+      <span className={`${textSize} font-extrabold tracking-tight text-[var(--ink)] leading-none`}>
+        Layers
+        <sup className="text-[0.62em] font-black text-[var(--accent)] ml-0.5 align-super">
+          3D
+        </sup>
+      </span>
     </span>
   );
 }
