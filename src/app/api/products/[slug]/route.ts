@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { normalizeProductColorConfig } from "@/lib/bambu-colors";
 
 export const dynamic = "force-dynamic";
 
@@ -57,12 +58,15 @@ export async function GET(
         ? (p.allowedMaterials as string[])
         : [p.materialName || "PLA"];
 
+    const colorConfig = normalizeProductColorConfig(p.specifications, p.colorOptions);
     const parsedColors =
-      Array.isArray(p.colorOptions) && (p.colorOptions as any[]).length > 0
-        ? (p.colorOptions as string[])
+      colorConfig.mode === "SINGLE" && colorConfig.singleColorName
+        ? [colorConfig.singleColorName]
+        : colorConfig.mode === "MULTICOLOUR"
+        ? [colorConfig.multicolourLabel || "Multicolour"]
         : [];
 
-    // Build material -> valid colors mapping so customers cannot choose unsupported combinations
+    // Build material -> valid colors mapping strictly adhering to BOS color configuration
     const materialOptions = materials
       .filter((m) =>
         allowedMaterialCodes.some(
@@ -70,17 +74,21 @@ export async function GET(
         )
       )
       .map((m) => {
-        const compatibleColors = links
-          .filter((l) => l.materialId === m.id && l.color?.isActive)
-          .filter((l) => parsedColors.length === 0 || parsedColors.includes(l.color.name))
-          .map((l) => ({
-            id: l.color.id,
-            name: l.color.name,
-            hexCode: l.color.hexCode,
-            isMulticolour: l.color.isMulticolour,
-            multicolourHexes: l.color.multicolourHexes,
-            additionalCharge: l.additionalCharge + m.additionalCharge,
-          }));
+        const compatibleColors =
+          colorConfig.mode === "SINGLE" && colorConfig.singleColorName
+            ? [
+                {
+                  id: `single-${p.id}`,
+                  name: colorConfig.singleColorName,
+                  hexCode: colorConfig.singleColorHex || "#171617",
+                  isMulticolour: false,
+                  multicolourHexes: [],
+                  additionalCharge: m.additionalCharge,
+                },
+              ]
+            : colorConfig.mode === "MULTICOLOUR"
+            ? []
+            : [];
         return {
           code: m.code,
           name: m.name,
@@ -126,7 +134,8 @@ export async function GET(
       material: p.materialName || "PLA",
       allowedMaterials: allowedMaterialCodes,
       materialOptions,
-      colorOptions: parsedColors.length > 0 ? parsedColors : ["Matte Black", "Signal White"],
+      colorOptions: parsedColors,
+      colorConfig,
       variants: p.variants || [],
       dimensions: p.dimensions || "120 x 85 x 65 mm",
       specifications: p.specifications || null,

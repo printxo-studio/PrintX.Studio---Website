@@ -1,3 +1,5 @@
+import type { ProductColorConfig } from "@/lib/bambu-colors";
+
 export type Role = "CUSTOMER" | "ADMIN";
 
 export type OrderStatus =
@@ -56,6 +58,8 @@ export interface Product {
   lowStockThreshold: number;
   material: string;
   colorOptions: string[];
+  colorConfig?: ProductColorConfig;
+  specifications?: any;
   dimensions?: string | null;
   productionTimeDays: number;
   isFeatured: boolean;

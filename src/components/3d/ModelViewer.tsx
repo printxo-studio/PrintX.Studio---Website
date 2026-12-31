@@ -4,12 +4,15 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { RotateCcw, Box, Layers, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import type { ProductColorConfig } from "@/lib/bambu-colors";
 
 interface ModelViewerProps {
   file?: File | null;
   fileUrl?: string | null;
   fileBuffer?: ArrayBuffer | null;
   defaultColor?: string;
+  selectedColorHex?: string | null;
+  colorConfig?: ProductColorConfig;
   dimensions?: { x: number; y: number; z: number };
   title?: string;
   onModelLoaded?: (specs: { x: number; y: number; z: number; volumeCm3: number; triangles: number }) => void;
@@ -17,17 +20,21 @@ interface ModelViewerProps {
 
 export default function ModelViewer({
   file,
+  fileUrl,
   fileBuffer,
-  defaultColor = "#DC143C",
+  defaultColor = "#FFFFFF",
+  selectedColorHex,
+  colorConfig,
   dimensions: propDimensions = { x: 120, y: 120, z: 140 },
   title = "3D preview",
   onModelLoaded,
 }: ModelViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [wireframe, setWireframe] = useState(false);
-  const [activeColor, setActiveColor] = useState(defaultColor);
+  const [activeColor, setActiveColor] = useState(selectedColorHex || defaultColor);
   const [isRotating, setIsRotating] = useState(true);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
+  const [hasLoadedActualModel, setHasLoadedActualModel] = useState(false);
   const [modelSpecs, setModelSpecs] = useState({
     x: propDimensions.x,
     y: propDimensions.y,
@@ -46,12 +53,21 @@ export default function ModelViewer({
     rotatingRef.current = isRotating;
   }, [isRotating]);
 
-  const colors = [
-    { name: "Crimson Red", hex: "#DC143C" },
-    { name: "Obsidian Black", hex: "#171617" },
-    { name: "Studio Slate", hex: "#4B5563" },
-    { name: "Light Grey", hex: "#CBD5E1" },
-    { name: "Cobalt Blue", hex: "#2563EB" },
+  useEffect(() => {
+    if (selectedColorHex) {
+      setActiveColor(selectedColorHex);
+    } else if (defaultColor) {
+      setActiveColor(defaultColor);
+    }
+  }, [selectedColorHex, defaultColor]);
+
+  // Quick Bambu Lab swatches only for standalone viewer (e.g. Custom Print without a fixed colorConfig)
+  const fallbackBambuSwatches = [
+    { name: "Jade White", hex: "#FFFFFF" },
+    { name: "Black", hex: "#000000" },
+    { name: "Red", hex: "#C12E1F" },
+    { name: "Bambu Green", hex: "#00AE42" },
+    { name: "Cobalt Blue", hex: "#0056B8" },
   ];
 
   const setupGeometry = (
@@ -158,19 +174,23 @@ export default function ModelViewer({
     bottomFill.castShadow = false;
     scene.add(bottomFill);
 
+    let isCancelled = false;
+
     if (file && file.name.toLowerCase().endsWith(".stl")) {
       setIsLoadingModel(true);
       const reader = new FileReader();
       reader.onload = (ev) => {
+        if (isCancelled) return;
         try {
           const buffer = ev.target?.result as ArrayBuffer;
           const loader = new STLLoader();
           const geometry = loader.parse(buffer);
+          setHasLoadedActualModel(true);
           setupGeometry(geometry, scene, camera);
         } catch (err) {
           console.error("Failed to parse STL file:", err);
         } finally {
-          setIsLoadingModel(false);
+          if (!isCancelled) setIsLoadingModel(false);
         }
       };
       reader.readAsArrayBuffer(file);
@@ -178,11 +198,34 @@ export default function ModelViewer({
       try {
         const loader = new STLLoader();
         const geometry = loader.parse(fileBuffer);
+        setHasLoadedActualModel(true);
         setupGeometry(geometry, scene, camera);
       } catch (err) {
         console.error("Failed to parse buffer:", err);
       }
+    } else if (fileUrl) {
+      setIsLoadingModel(true);
+      const loader = new STLLoader();
+      loader.load(
+        fileUrl,
+        (geometry) => {
+          if (isCancelled) return;
+          setHasLoadedActualModel(true);
+          setupGeometry(geometry, scene, camera);
+          setIsLoadingModel(false);
+        },
+        undefined,
+        (err) => {
+          if (isCancelled) return;
+          console.error("Failed to load remote STL URL:", err);
+          setHasLoadedActualModel(false);
+          const defaultGeometry = new THREE.TorusKnotGeometry(18, 5.5, 96, 24);
+          setupGeometry(defaultGeometry, scene, camera);
+          setIsLoadingModel(false);
+        }
+      );
     } else {
+      setHasLoadedActualModel(false);
       const defaultGeometry = new THREE.TorusKnotGeometry(18, 5.5, 96, 24);
       setupGeometry(defaultGeometry, scene, camera);
     }
@@ -291,6 +334,7 @@ export default function ModelViewer({
     window.addEventListener("resize", handleResize);
 
     return () => {
+      isCancelled = true;
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
       domElement.removeEventListener("mousedown", onMouseDown);
@@ -303,7 +347,7 @@ export default function ModelViewer({
       window.removeEventListener("mouseup", onMouseUp);
       renderer.dispose();
     };
-  }, [file, fileBuffer]);
+  }, [file, fileUrl, fileBuffer]);
 
   useEffect(() => {
     if (meshRef.current) {
@@ -409,35 +453,70 @@ export default function ModelViewer({
       />
 
       <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)]">
-          {colors.map((c) => (
-            <button
-              key={c.hex}
-              type="button"
-              onClick={() => setActiveColor(c.hex)}
-              className={`w-5 h-5 rounded-full border transition-transform ${
-                activeColor === c.hex
-                  ? "scale-110 border-[var(--accent)] ring-2 ring-[var(--accent)]/30"
-                  : "border-[var(--border-strong)] hover:scale-105"
-              }`}
-              style={{ backgroundColor: c.hex }}
-              title={c.name}
-              aria-label={`Preview color ${c.name}`}
-            />
-          ))}
+        <div className="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink)]">
+          {colorConfig?.mode === "SINGLE" ? (
+            <span className="inline-flex items-center gap-1.5 px-1 font-medium">
+              <span
+                className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                style={{ backgroundColor: colorConfig.singleColorHex || activeColor }}
+              />
+              <span>{colorConfig.singleColorName || "Fixed colour"}</span>
+            </span>
+          ) : colorConfig?.mode === "MULTICOLOUR" ? (
+            <span className="inline-flex items-center gap-1.5 px-1 font-medium">
+              <span
+                className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                style={{
+                  background:
+                    "conic-gradient(#C12E1F, #FF6A13, #FEC600, #00AE42, #0086D6, #5E43B7, #C12E1F)",
+                }}
+              />
+              <span>{colorConfig.multicolourLabel || "Multicolour"}</span>
+            </span>
+          ) : colorConfig?.mode === "CUSTOM" ? (
+            <span className="inline-flex items-center gap-1.5 px-1 font-medium">
+              <span
+                className="w-3.5 h-3.5 rounded-full border border-black/25 shrink-0"
+                style={{ backgroundColor: activeColor }}
+              />
+              <span>Bambu Lab preview</span>
+            </span>
+          ) : (
+            fallbackBambuSwatches.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                onClick={() => setActiveColor(c.hex)}
+                className={`w-5 h-5 rounded-full border transition-transform ${
+                  activeColor === c.hex
+                    ? "scale-110 border-[var(--accent)] ring-2 ring-[var(--accent)]/30"
+                    : "border-[var(--border-strong)] hover:scale-105"
+                }`}
+                style={{ backgroundColor: c.hex }}
+                title={`Bambu ${c.name}`}
+                aria-label={`Preview color ${c.name}`}
+              />
+            ))
+          )}
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
-          <span>
-            <strong className="text-[var(--ink)]">
-              {modelSpecs.x}×{modelSpecs.y}×{modelSpecs.z}
-            </strong>{" "}
-            mm
-          </span>
-          <span>•</span>
-          <span>
-            <strong className="text-[var(--ink)]">{modelSpecs.volumeCm3}</strong> cm³
-          </span>
+          {hasLoadedActualModel || !colorConfig ? (
+            <>
+              <span>
+                <strong className="text-[var(--ink)]">
+                  {modelSpecs.x}×{modelSpecs.y}×{modelSpecs.z}
+                </strong>{" "}
+                mm
+              </span>
+              <span>•</span>
+              <span>
+                <strong className="text-[var(--ink)]">{modelSpecs.volumeCm3}</strong> cm³
+              </span>
+            </>
+          ) : (
+            <span>Generic 3D preview • {propDimensions.x}×{propDimensions.y}×{propDimensions.z} mm</span>
+          )}
         </div>
       </div>
     </div>

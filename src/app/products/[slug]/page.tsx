@@ -25,6 +25,13 @@ import { useCart, useWishlist, trackWebsiteActivity } from "@/lib/store";
 import ModelViewer from "@/components/3d/ModelViewer";
 import ProductCard from "@/components/products/ProductCard";
 import ProductReviewsSection from "@/components/products/ProductReviewsSection";
+import BambuColorPicker from "@/components/products/BambuColorPicker";
+import {
+  BAMBU_FILAMENT_COLORS,
+  findBambuColorByName,
+  formatBambuColorLabel,
+  normalizeProductColorConfig,
+} from "@/lib/bambu-colors";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -43,7 +50,12 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedMaterial, setSelectedMaterial] = useState("PLA");
-  const [selectedColor, setSelectedColor] = useState("Matte Black");
+  const [selectedColor, setSelectedColor] = useState(
+    formatBambuColorLabel(BAMBU_FILAMENT_COLORS[0])
+  );
+  const [selectedColorHex, setSelectedColorHex] = useState<string>(
+    BAMBU_FILAMENT_COLORS[0].hex
+  );
   const [quantity, setQuantity] = useState(1);
   const [personalizationNote, setPersonalizationNote] = useState("");
   const [activeTab, setActiveTab] = useState<"gallery" | "3d">("gallery");
@@ -69,11 +81,23 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
           setProduct(data.product);
           const firstMat = data.product.materialOptions?.[0]?.code || data.product.material || "PLA";
           setSelectedMaterial(firstMat);
-          const matColors = data.product.materialOptions?.[0]?.colors;
-          if (matColors && matColors.length > 0) {
-            setSelectedColor(matColors[0].name);
-          } else if (data.product.colorOptions?.[0]) {
-            setSelectedColor(data.product.colorOptions[0]);
+          const cfg = normalizeProductColorConfig(
+            data.product.specifications,
+            data.product.colorOptions
+          );
+          if (cfg.mode === "SINGLE") {
+            const colorName = cfg.singleColorName || "Standard colour";
+            setSelectedColor(colorName);
+            setSelectedColorHex(
+              cfg.singleColorHex || findBambuColorByName(colorName)?.hex || "#171617"
+            );
+          } else if (cfg.mode === "MULTICOLOUR") {
+            setSelectedColor(cfg.multicolourLabel || "Multicolour");
+            setSelectedColorHex(cfg.multicolourHexes?.[0] || "#DC143C");
+          } else {
+            const defaultSwatch = BAMBU_FILAMENT_COLORS[0];
+            setSelectedColor(formatBambuColorLabel(defaultSwatch));
+            setSelectedColorHex(defaultSwatch.hex);
           }
           trackWebsiteActivity({
             eventType: "PRODUCT_VIEW",
@@ -141,24 +165,25 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
   const activeMatOption = product.materialOptions?.find(
     (m: any) => m.code.toUpperCase() === selectedMaterial.toUpperCase()
   );
-  const availableColors: Array<{ name: string; hexCode?: string; isMulticolour?: boolean }> =
-    activeMatOption && activeMatOption.colors?.length > 0
-      ? activeMatOption.colors
-      : (product.colorOptions || []).map((c: string) => ({ name: c }));
+  const colorConfig = normalizeProductColorConfig(
+    product.specifications,
+    product.colorOptions
+  );
+
+  const parsedDimParts = String(product.dimensions || "")
+    .split(/[x×*]/i)
+    .map((n) => parseFloat(n.trim()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const parsedDimensions =
+    parsedDimParts.length >= 3
+      ? { x: parsedDimParts[0], y: parsedDimParts[1], z: parsedDimParts[2] }
+      : { x: 120, y: 120, z: 140 };
 
   const effectiveUnitPrice =
     (product.salePrice ?? product.price) + (activeMatOption?.additionalCharge || 0);
 
   const handleMaterialChange = (matCode: string) => {
     setSelectedMaterial(matCode);
-    const opt = product.materialOptions?.find(
-      (m: any) => m.code.toUpperCase() === matCode.toUpperCase()
-    );
-    if (opt?.colors?.length > 0) {
-      if (!opt.colors.some((c: any) => c.name === selectedColor)) {
-        setSelectedColor(opt.colors[0].name);
-      }
-    }
   };
 
   const handleAddToCart = () => {
@@ -306,9 +331,12 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
             </div>
           ) : (
             <ModelViewer
+              fileUrl={product.stlUrl || null}
               title={`${product.name} (3D view)`}
-              defaultColor="#0D0D0D"
-              dimensions={{ x: 130, y: 130, z: 150 }}
+              defaultColor={selectedColorHex}
+              selectedColorHex={selectedColorHex}
+              colorConfig={colorConfig}
+              dimensions={parsedDimensions}
             />
           )}
         </div>
@@ -399,36 +427,53 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
             </div>
           )}
 
-          {/* Valid Color Options for Selected Material */}
-          {availableColors.length > 0 && (
+          {/* Colour Presentation & Selection driven by BOS Product Colour Configuration */}
+          {colorConfig.mode === "SINGLE" ? (
             <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[var(--ink)]">Color option</span>
-                <span className="text-[var(--ink-muted)]">{selectedColor}</span>
+                <span className="font-semibold text-[var(--ink)]">Standard colour</span>
+                <span className="text-[var(--ink-muted)]">{colorConfig.singleColorName}</span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {availableColors.map((color) => (
-                  <button
-                    key={color.name}
-                    type="button"
-                    onClick={() => setSelectedColor(color.name)}
-                    className={`min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
-                      selectedColor === color.name
-                        ? "bg-[var(--accent)] text-white"
-                        : "bg-[var(--bg-canvas)] text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    {color.hexCode && (
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
-                        style={{ backgroundColor: color.hexCode }}
-                      />
-                    )}
-                    <span>{color.name}</span>
-                  </button>
-                ))}
+              <div className="inline-flex items-center gap-2.5 px-4 min-h-[42px] rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--ink)]">
+                <span
+                  className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                  style={{ backgroundColor: colorConfig.singleColorHex || "#171617" }}
+                />
+                <span>{colorConfig.singleColorName}</span>
               </div>
             </div>
+          ) : colorConfig.mode === "MULTICOLOUR" ? (
+            <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--ink)]">Colour finish</span>
+                <span className="text-[var(--ink-muted)]">Multi-filament AMS</span>
+              </div>
+              <div className="flex items-center gap-3 p-3 rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]">
+                <span
+                  className="w-6 h-6 rounded-full border border-black/15 shrink-0"
+                  style={{
+                    background:
+                      "conic-gradient(#C12E1F, #FF6A13, #FEC600, #00AE42, #0086D6, #5E43B7, #C12E1F)",
+                  }}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--ink)]">
+                    {colorConfig.multicolourLabel || "Multicolour"}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">
+                    Printed using multi-colour filament transition setup
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <BambuColorPicker
+              selectedLabel={selectedColor}
+              onSelect={(label, swatch) => {
+                setSelectedColor(label);
+                setSelectedColorHex(swatch.hex);
+              }}
+            />
           )}
 
           {/* Optional Engraving Note */}

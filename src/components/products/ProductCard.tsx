@@ -7,6 +7,11 @@ import { Heart, ShoppingCart, Check } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 import { useCart, useWishlist } from "@/lib/store";
+import {
+  BAMBU_FILAMENT_COLORS,
+  formatBambuColorLabel,
+  normalizeProductColorConfig,
+} from "@/lib/bambu-colors";
 
 interface ProductCardProps {
   product: Product;
@@ -22,10 +27,22 @@ export default function ProductCard({ product }: ProductCardProps) {
     ? Math.round(((product.price - product.salePrice) / product.price) * 100)
     : 0;
 
+  const colorConfig = normalizeProductColorConfig(
+    product.specifications,
+    product.colorOptions
+  );
+
+  const defaultCartColor =
+    colorConfig.mode === "SINGLE" && colorConfig.singleColorName
+      ? colorConfig.singleColorName
+      : colorConfig.mode === "MULTICOLOUR"
+      ? colorConfig.multicolourLabel || "Multicolour"
+      : formatBambuColorLabel(BAMBU_FILAMENT_COLORS[0]);
+
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addItem(product, 1, product.colorOptions[0]);
+    addItem(product, 1, defaultCartColor);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1800);
   };
@@ -83,6 +100,41 @@ export default function ProductCard({ product }: ProductCardProps) {
           <p className="text-xs text-[var(--ink-muted)] mt-0.5 line-clamp-1">
             {product.material}
           </p>
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
+            {colorConfig.mode === "SINGLE" ? (
+              <>
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                  style={{ backgroundColor: colorConfig.singleColorHex || "#171617" }}
+                />
+                <span className="truncate">{colorConfig.singleColorName || "Standard colour"}</span>
+              </>
+            ) : colorConfig.mode === "MULTICOLOUR" ? (
+              <>
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                  style={{
+                    background:
+                      "conic-gradient(#C12E1F, #FF6A13, #FEC600, #00AE42, #0086D6, #5E43B7, #C12E1F)",
+                  }}
+                />
+                <span className="truncate font-medium text-[var(--ink)]">
+                  {colorConfig.multicolourLabel || "Multicolour"}
+                </span>
+              </>
+            ) : (
+              <>
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                  style={{
+                    background:
+                      "conic-gradient(#C12E1F, #FEC600, #00AE42, #0086D6, #FFFFFF, #000000)",
+                  }}
+                />
+                <span className="truncate">Custom Bambu Lab colour</span>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex items-end justify-between gap-2">

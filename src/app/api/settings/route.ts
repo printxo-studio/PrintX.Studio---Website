@@ -21,6 +21,7 @@ export async function GET() {
       whatsappUrl: process.env.NEXT_PUBLIC_WHATSAPP_URL || "",
       instagramUrl: process.env.NEXT_PUBLIC_INSTAGRAM_URL || "",
       facebookUrl: process.env.NEXT_PUBLIC_FACEBOOK_URL || "",
+      amazonUrl: process.env.NEXT_PUBLIC_AMAZON_URL || "",
       freeShippingThreshold: 1499,
       standardShippingFee: 149,
       priorityShippingExtra: 200,
@@ -40,6 +41,7 @@ export async function GET() {
           whatsappUrl: parsed.whatsappUrl || config.whatsappUrl,
           instagramUrl: parsed.instagramUrl || config.instagramUrl,
           facebookUrl: parsed.facebookUrl || config.facebookUrl,
+          amazonUrl: parsed.amazonUrl || config.amazonUrl,
         };
       } catch {}
     }

@@ -217,9 +217,9 @@ function NavbarContent() {
 
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-[calc(100%-24px)] max-w-[430px]"
+        className="lg:hidden fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-fit min-w-[272px] max-w-[min(324px,calc(100vw-24px))]"
       >
-        <div className="app-float-bar rounded-full px-2 py-1.5 flex items-center justify-between gap-1">
+        <div className="app-float-bar rounded-full px-2 py-2 flex items-center justify-center gap-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -228,10 +228,10 @@ function NavbarContent() {
                 href={item.href}
                 aria-current={item.active ? "page" : undefined}
                 aria-label={item.label}
-                className={`relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-all ${
+                className={`relative min-h-[50px] min-w-[44px] flex items-center justify-center rounded-full transition-all ${
                   item.active
-                    ? "bg-[var(--accent)] text-white px-3.5 gap-1.5 font-semibold shrink-0"
-                    : "text-white/80 hover:text-white px-2.5 flex-1 max-w-[54px]"
+                    ? "bg-[var(--accent)] text-white px-3 gap-1.5 font-semibold shrink-0"
+                    : "text-white/80 hover:text-white px-2.5 shrink-0"
                 }`}
               >
                 <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />
@@ -241,7 +241,7 @@ function NavbarContent() {
                   </span>
                 )}
                 {!item.active && item.badgeCount && item.badgeCount > 0 ? (
-                  <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[var(--accent)]" />
+                  <span className="absolute top-2.5 right-2 w-2 h-2 rounded-full bg-[var(--accent)]" />
                 ) : null}
               </Link>
             );

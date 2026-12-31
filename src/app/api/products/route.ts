@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { normalizeProductColorConfig } from "@/lib/bambu-colors";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +43,13 @@ export async function GET(request: Request) {
         ? [{ id: `img-${p.id}-0`, url: p.imageUrl, altText: p.name, sortOrder: 0 }]
         : [{ id: `img-${p.id}-0`, url: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800", altText: p.name, sortOrder: 0 }];
 
-      const parsedColors = Array.isArray(p.colorOptions) && (p.colorOptions as any[]).length > 0
-        ? (p.colorOptions as string[])
-        : ["Matte Black", "Signal White"];
+      const colorConfig = normalizeProductColorConfig(p.specifications, p.colorOptions);
+      const parsedColors =
+        colorConfig.mode === "SINGLE" && colorConfig.singleColorName
+          ? [colorConfig.singleColorName]
+          : colorConfig.mode === "MULTICOLOUR"
+          ? [colorConfig.multicolourLabel || "Multicolour"]
+          : [];
 
       const generatedSlug =
         p.slug ||
@@ -78,6 +83,7 @@ export async function GET(request: Request) {
         material: p.materialName || "PLA",
         allowedMaterials: Array.isArray(p.allowedMaterials) && (p.allowedMaterials as any[]).length > 0 ? p.allowedMaterials : [p.materialName || "PLA"],
         colorOptions: parsedColors,
+        colorConfig,
         variants: p.variants || [],
         dimensions: p.dimensions || "120 x 85 x 65 mm",
         specifications: p.specifications || null,
