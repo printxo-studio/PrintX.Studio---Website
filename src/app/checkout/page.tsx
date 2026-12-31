@@ -452,6 +452,10 @@ export default function CheckoutPage() {
                 )}
               </button>
 
+              <div className="p-3 rounded-[14px] bg-[var(--bg-canvas)] text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                <strong className="text-[var(--ink)]">No return / replacement policy:</strong> All prints are made to order. Cancellation is available in My Account strictly <strong className="text-[var(--ink)]">before printing starts</strong>.
+              </div>
+
               <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--ink-muted)]">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--ink)]" />
                 <span>256-bit encrypted checkout</span>

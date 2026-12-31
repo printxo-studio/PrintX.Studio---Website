@@ -45,6 +45,8 @@ function AccountDashboardContent() {
   );
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
   const [customRequests, setCustomRequests] = useState<any[]>([]);
   const [loadingCustomRequests, setLoadingCustomRequests] = useState(false);
@@ -180,6 +182,35 @@ function AccountDashboardContent() {
       fetchOrders();
     }
   }, [customer]);
+
+  const handleCancelOrder = async (order: any) => {
+    if (!order.canCancel) return;
+    if (
+      !window.confirm(
+        `Cancel order ${order.orderNumber}? Note: Cancellations are only permitted before printing starts.`
+      )
+    ) {
+      return;
+    }
+    setCancellingOrderId(order.id);
+    setOrderNotice(null);
+    try {
+      const res = await fetch(`/api/account/orders/${order.id}/cancel`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOrderNotice(data.error || "Unable to cancel order.");
+      } else {
+        setOrderNotice(`Order ${order.orderNumber} cancelled before printing started.`);
+        await fetchOrders();
+      }
+    } catch {
+      setOrderNotice("Network error while cancelling order.");
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -354,6 +385,21 @@ function AccountDashboardContent() {
       {/* TAB 1: ORDERS (Clean List Rows) */}
       {activeTab === "orders" && (
         <div className="space-y-4">
+          <div className="p-3.5 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--ink-muted)] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong className="text-[var(--ink)]">Policy:</strong> Strict <strong className="text-[var(--ink)]">no return or replacement</strong>. Order cancellation is available only <strong className="text-[var(--ink)]">before printing starts</strong>.
+            </span>
+            <Link href="/terms" className="font-semibold text-[var(--accent)] hover:underline shrink-0">
+              View terms &rarr;
+            </Link>
+          </div>
+
+          {orderNotice && (
+            <div className="p-3.5 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--accent)]/40 text-xs font-semibold text-[var(--ink)]">
+              {orderNotice}
+            </div>
+          )}
+
           {loadingOrders ? (
             <div className="app-card p-10 text-center text-xs text-[var(--ink-muted)]">
               Loading orders...
@@ -396,10 +442,20 @@ function AccountDashboardContent() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <span className="text-base font-bold text-[var(--ink)]">
                         {formatCurrency(order.totalAmount)}
                       </span>
+                      {order.canCancel && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelOrder(order)}
+                          disabled={cancellingOrderId === order.id}
+                          className="min-h-[44px] px-3.5 rounded-full border border-[#B42318]/30 bg-[#FDECEC] text-[#B42318] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#fbd7d7] disabled:opacity-50"
+                        >
+                          {cancellingOrderId === order.id ? "Cancelling..." : "Cancel order"}
+                        </button>
+                      )}
                       <Link
                         href={`/api/invoice/${order.orderNumber}`}
                         target="_blank"
@@ -410,6 +466,13 @@ function AccountDashboardContent() {
                       </Link>
                     </div>
                   </div>
+
+                  {!order.canCancel && order.overallStatus !== "CANCELLED" && (
+                    <div className="text-[11px] text-[var(--ink-muted)] flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[var(--bg-canvas)]">
+                      <span>{order.cancelBlockReason || "Printing started — cancellation closed"}</span>
+                      <span className="font-semibold text-[var(--ink)]">No return / replacement</span>
+                    </div>
+                  )}
 
                   {/* Shipment Row */}
                   {liveShipment && (

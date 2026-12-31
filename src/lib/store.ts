@@ -53,7 +53,15 @@ export function useCart() {
   const readCart = () => {
     try {
       const savedCart = localStorage.getItem(CART_STORAGE_KEY);
-      setItems(savedCart ? JSON.parse(savedCart) : []);
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        const normalized = Array.isArray(parsed)
+          ? parsed.map((it: any) => ({ ...it, addedAt: it.addedAt || Date.now() }))
+          : [];
+        setItems(normalized);
+      } else {
+        setItems([]);
+      }
       const savedCoupon = localStorage.getItem(COUPON_STORAGE_KEY);
       setCoupon(savedCoupon ? JSON.parse(savedCoupon) : null);
     } catch (e) {
@@ -157,6 +165,7 @@ export function useCart() {
         selectedMaterial,
         selectedColor,
         notes,
+        addedAt: Date.now(),
       };
       updated = [...currentItems, newItem];
     }

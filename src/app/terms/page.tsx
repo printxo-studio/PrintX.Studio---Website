@@ -35,10 +35,13 @@ export default function TermsPage() {
 
         <section className="space-y-2 pt-4 border-t border-[var(--border-subtle)]">
           <h2 className="text-base font-bold text-[var(--ink)]">
-            3. Custom print approvals &amp; cancellations
+            3. Order cancellations &amp; strictly no returns / replacements
           </h2>
           <p>
-            Once a custom print quote is approved and sent to our slicing queue, print jobs enter machine setup immediately. Cancellations are accommodated prior to filament extrusion or resin vat exposure.
+            Every 3D print produced at PrintX Studio is manufactured on demand to your selected material, dimensions, and filament colour. Accordingly, we maintain a strict <strong>no return and no replacement policy</strong> across all ready-to-order and custom 3D prints once production begins.
+          </p>
+          <p>
+            Customers may cancel an eligible order directly from their <strong>My Account &rarr; Orders</strong> dashboard <strong>only before printing has started</strong> on our print farm. Once a print job enters production or slicing execution, cancellations are permanently locked.
           </p>
         </section>
       </div>

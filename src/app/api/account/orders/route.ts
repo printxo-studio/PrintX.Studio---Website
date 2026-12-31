@@ -2,6 +2,28 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+const BLOCKED_ORDER_STATUSES = new Set([
+  "IN_PRODUCTION",
+  "PRINTING",
+  "QUALITY_CHECK",
+  "READY_TO_SHIP",
+  "SHIPPED",
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
+  "REFUNDED",
+]);
+
+const STARTED_JOB_STATUSES = new Set([
+  "PRINTING",
+  "IN_PROGRESS",
+  "PAUSED",
+  "COMPLETED",
+  "QC_PENDING",
+  "PASSED",
+  "FAILED",
+]);
+
 export async function GET() {
   try {
     const session = await getServerSession();
@@ -42,9 +64,60 @@ export async function GET() {
       },
     });
 
+    const orderIds = orders.map((o) => o.id);
+    let jobs: Array<{ id: string; orderId: string | null; status: string; startedAt: Date | null }> = [];
+    if (orderIds.length > 0) {
+      try {
+        jobs = await prisma.$queryRawUnsafe<
+          Array<{ id: string; orderId: string | null; status: string; startedAt: Date | null }>
+        >(
+          `SELECT "id", "orderId", "status", "startedAt" FROM "PrintJob" WHERE "orderId" = ANY($1::text[])`,
+          orderIds
+        );
+      } catch {
+        jobs = [];
+      }
+    }
+
+    const jobsByOrder = new Map<string, typeof jobs>();
+    for (const j of jobs) {
+      if (!j.orderId) continue;
+      const list = jobsByOrder.get(j.orderId) || [];
+      list.push(j);
+      jobsByOrder.set(j.orderId, list);
+    }
+
+    const enrichedOrders = orders.map((order) => {
+      const orderJobs = jobsByOrder.get(order.id) || [];
+      const hasStartedJob = orderJobs.some(
+        (pj) =>
+          pj.startedAt !== null ||
+          STARTED_JOB_STATUSES.has((pj.status || "").toUpperCase())
+      );
+      const isCancelled = order.overallStatus === "CANCELLED";
+      const isBlockedStatus =
+        BLOCKED_ORDER_STATUSES.has((order.overallStatus || "").toUpperCase()) ||
+        ["SHIPPED", "IN_TRANSIT", "DELIVERED", "DISPATCHED"].includes(
+          (order.shippingStatus || "").toUpperCase()
+        );
+
+      const canCancel = !isCancelled && !isBlockedStatus && !hasStartedJob;
+      const cancelBlockReason = isCancelled
+        ? "Order cancelled"
+        : !canCancel
+        ? "Printing already started — cancellation closed"
+        : null;
+
+      return {
+        ...order,
+        canCancel,
+        cancelBlockReason,
+      };
+    });
+
     return NextResponse.json({
       success: true,
-      orders,
+      orders: enrichedOrders,
     });
   } catch (error: any) {
     console.error("Fetch customer orders error:", error);

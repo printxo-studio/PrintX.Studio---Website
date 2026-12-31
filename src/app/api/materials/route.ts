@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { BAMBU_FILAMENT_COLORS } from "@/lib/bambu-colors";
 
 export const dynamic = "force-dynamic";
 
+interface SpoolRow {
+  material: string;
+  color: string;
+  colorHex: string | null;
+  currentWeightG: number;
+  status: string;
+}
+
 export async function GET() {
   try {
-    const [materials, colors, links] = await Promise.all([
+    const [materials, colors, links, stockRow] = await Promise.all([
       prisma.websiteMaterial.findMany({
         where: { isActive: true, isAvailable: true },
         orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
@@ -24,7 +33,51 @@ export async function GET() {
         where: { isAvailable: true },
         include: { material: true, color: true },
       }),
+      prisma.setting.findUnique({ where: { key: "CUSTOM_COLOR_STOCK_MAP" } }),
     ]);
+
+    let spools: SpoolRow[] = [];
+    try {
+      spools = await prisma.$queryRawUnsafe<SpoolRow[]>(
+        `SELECT "material", "color", "colorHex", "currentWeightG", "status" FROM "FilamentSpool"`
+      );
+    } catch {
+      spools = [];
+    }
+
+    let overrideMap: Record<string, "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK"> = {};
+    if (stockRow?.value) {
+      try {
+        overrideMap = JSON.parse(stockRow.value);
+      } catch {}
+    }
+
+    const colorStock: Record<
+      string,
+      { status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK"; remainingGrams: number }
+    > = {};
+
+    for (const sw of BAMBU_FILAMENT_COLORS) {
+      const matchingSpools = spools.filter(
+        (sp) =>
+          sp.color?.toLowerCase().includes(sw.name.toLowerCase()) &&
+          sp.status !== "EMPTY"
+      );
+      const totalGrams = matchingSpools.reduce(
+        (sum, sp) => sum + Number(sp.currentWeightG || 0),
+        0
+      );
+
+      const override = overrideMap[sw.code];
+      let status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" = "IN_STOCK";
+      if (override) {
+        status = override;
+      } else if (matchingSpools.length > 0) {
+        status = totalGrams <= 0 ? "OUT_OF_STOCK" : totalGrams < 200 ? "LOW_STOCK" : "IN_STOCK";
+      }
+
+      colorStock[sw.code] = { status, remainingGrams: Math.round(totalGrams) };
+    }
 
     const formattedMaterials = materials.map((m) => ({
       id: m.id,
@@ -53,6 +106,7 @@ export async function GET() {
       success: true,
       materials: formattedMaterials,
       colors,
+      colorStock,
       compatibilityLinks: links.map((l) => ({
         materialCode: l.material.code,
         colorId: l.colorId,
@@ -63,6 +117,9 @@ export async function GET() {
       })),
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to load materials" }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Failed to load materials" },
+      { status: 500 }
+    );
   }
 }

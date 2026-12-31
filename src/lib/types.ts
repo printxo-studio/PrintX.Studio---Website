@@ -82,6 +82,7 @@ export interface CartItem {
   selectedMaterial?: string | null;
   selectedColor?: string | null;
   notes?: string | null;
+  addedAt?: number;
 }
 
 export interface ShippingAddress {

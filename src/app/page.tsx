@@ -151,15 +151,8 @@ export default function HomePage() {
 
   const firstName = customer?.name ? customer.name.split(" ")[0] : null;
 
-  // Repeat real reviews enough times so the infinite marquee track loops seamlessly
-  const marqueeBase = React.useMemo(() => {
-    if (reviews.length === 0) return [];
-    const filled = [...reviews];
-    while (filled.length < 6) {
-      filled.push(...reviews);
-    }
-    return filled;
-  }, [reviews]);
+  const useInfiniteCarousel = reviews.length >= 4;
+  const displayedReviews = useInfiniteCarousel ? [...reviews, ...reviews] : reviews;
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-8 sm:space-y-12">
@@ -461,10 +454,10 @@ export default function HomePage() {
               Explore products
             </Link>
           </div>
-        ) : (
+        ) : useInfiniteCarousel ? (
           <div className="review-marquee-wrap overflow-hidden">
             <div className="review-marquee-track gap-4 py-1">
-              {[...marqueeBase, ...marqueeBase].map((rev, idx) => (
+              {displayedReviews.map((rev, idx) => (
                 <article
                   key={`${rev.id}-${idx}`}
                   className="app-card p-5 w-[280px] sm:w-[320px] shrink-0 flex flex-col justify-between gap-3"
@@ -515,6 +508,59 @@ export default function HomePage() {
                 </article>
               ))}
             </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {reviews.map((rev) => (
+              <article
+                key={rev.id}
+                className="app-card p-5 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-0.5 text-[var(--accent)]">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${
+                            i < rev.rating
+                              ? "fill-[var(--accent)] text-[var(--accent)]"
+                              : "text-[var(--border-strong)]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700">
+                      <ShieldCheck className="w-3 h-3" /> Verified
+                    </span>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed line-clamp-3">
+                    &ldquo;{rev.comment}&rdquo;
+                  </p>
+                </div>
+
+                <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[var(--ink)] truncate">
+                      {rev.reviewerName}
+                    </div>
+                    <Link
+                      href={`/products/${rev.productSlug}`}
+                      className="text-[11px] text-[var(--ink-muted)] hover:underline truncate block"
+                    >
+                      {rev.productName}
+                    </Link>
+                  </div>
+                  <span className="text-[11px] text-[var(--ink-muted)] shrink-0">
+                    {new Date(rev.createdAt).toLocaleDateString("en-IN", {
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>

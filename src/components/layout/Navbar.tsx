@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth-context";
 import BrandLogo from "./BrandLogo";
 import CartDrawer from "../cart/CartDrawer";
 import SocialMediaDock from "./SocialMediaDock";
+import NotificationsBell from "./NotificationsBell";
 
 function NavbarContent() {
   const pathname = usePathname();
@@ -139,6 +140,8 @@ function NavbarContent() {
           </form>
 
           <div className="flex items-center gap-2 shrink-0">
+            <NotificationsBell />
+
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
@@ -217,9 +220,9 @@ function NavbarContent() {
 
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-fit min-w-[272px] max-w-[min(324px,calc(100vw-24px))]"
+        className="lg:hidden fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-[calc(100%-32px)] min-w-[310px] max-w-[380px]"
       >
-        <div className="app-float-bar rounded-full px-2 py-2 flex items-center justify-center gap-0.5">
+        <div className="app-float-bar rounded-full px-3 py-2 flex items-center justify-between gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (

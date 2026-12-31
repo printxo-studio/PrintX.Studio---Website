@@ -13,8 +13,16 @@ import {
   Box,
   Trash2,
   PenTool,
+  Image as ImageIcon,
+  Palette,
+  Plus,
 } from "lucide-react";
 import ModelViewer from "@/components/3d/ModelViewer";
+import BambuColorPicker, { ColorStockEntry } from "@/components/products/BambuColorPicker";
+import {
+  BAMBU_FILAMENT_COLORS,
+  formatBambuColorLabel,
+} from "@/lib/bambu-colors";
 import { generateRequestNumber } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 
@@ -59,13 +67,17 @@ export default function CustomPrintPage() {
   } | null>(null);
 
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
+  const [colorStock, setColorStock] = useState<Record<string, ColorStockEntry>>({});
   const [projectTitle, setProjectTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dimensions, setDimensions] = useState("");
   const [intendedUse, setIntendedUse] = useState("Display / Aesthetics");
   const [quantity, setQuantity] = useState(1);
   const [preferredMaterial, setPreferredMaterial] = useState("PLA");
+  const [colorMode, setColorMode] = useState<"SINGLE" | "MULTICOLOUR" | "CUSTOM">("SINGLE");
   const [preferredColor, setPreferredColor] = useState("Matte Black");
+  const [selectedColorHex, setSelectedColorHex] = useState("#171617");
+  const [multicolourNotes, setMulticolourNotes] = useState("");
   const [multicolourRequired, setMulticolourRequired] = useState(false);
   const [finish, setFinish] = useState("Standard Cleaned (0.16mm)");
   const [targetBudget, setTargetBudget] = useState("");
@@ -89,7 +101,11 @@ export default function CustomPrintPage() {
           setPreferredMaterial(d.materials[0].code);
           if (d.materials[0].supportedColors?.[0]) {
             setPreferredColor(d.materials[0].supportedColors[0].name);
+            setSelectedColorHex(d.materials[0].supportedColors[0].hexCode || "#171617");
           }
+        }
+        if (d?.colorStock) {
+          setColorStock(d.colorStock);
         }
       })
       .catch(() => {});
@@ -117,7 +133,10 @@ export default function CustomPrintPage() {
     if (!mat.supportsMulticolour) setMulticolourRequired(false);
     if (mat.supportedColors && mat.supportedColors.length > 0) {
       const valid = mat.supportedColors.find((c) => c.name === preferredColor);
-      if (!valid) setPreferredColor(mat.supportedColors[0].name);
+      if (!valid) {
+        setPreferredColor(mat.supportedColors[0].name);
+        setSelectedColorHex(mat.supportedColors[0].hexCode || "#171617");
+      }
     }
   };
 
@@ -127,39 +146,45 @@ export default function CustomPrintPage() {
     if (!e.target.files || e.target.files.length === 0) return;
 
     const fileList = Array.from(e.target.files);
-    const maxBytes = 50 * 1024 * 1024;
+    e.target.value = "";
+    const maxBytes = 25 * 1024 * 1024;
     for (const f of fileList) {
       const ext = f.name.split(".").pop()?.toLowerCase() || "";
       if (!["stl", "obj", "3mf", "step", "stp", "pdf", "png", "jpg", "jpeg", "webp"].includes(ext)) {
-        setFileError("Only STL, OBJ, 3MF, STEP, PDF, PNG, JPG, and WEBP files are supported.");
+        setFileError("Only STL, OBJ, 3MF, STEP, STP, PDF, PNG, JPG, and WEBP files are supported.");
         return;
       }
       if (f.size > maxBytes) {
-        setFileError(`"${f.name}" exceeds the 50MB file limit.`);
+        setFileError(`"${f.name}" exceeds the 25MB file limit.`);
         return;
       }
     }
 
     setUploadingFiles(true);
     try {
-      const fd = new FormData();
-      fileList.forEach((f) => fd.append("files", f));
-      const res = await fetch("/api/custom-print/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) {
-        setFileError(data.error || "Upload failed");
-        return;
+      const uploadedList: typeof files = [];
+      for (const f of fileList) {
+        const fd = new FormData();
+        fd.append("files", f);
+        const res = await fetch("/api/custom-print/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          setFileError(data.error || `Failed to upload "${f.name}"`);
+          return;
+        }
+        for (const uf of data.files || []) {
+          uploadedList.push({
+            name: uf.filename,
+            filename: uf.filename,
+            storedFilename: uf.storedFilename,
+            fileUrl: uf.fileUrl,
+            size: uf.fileSize,
+            type: uf.fileFormat,
+            fileFormat: uf.fileFormat,
+            fileKind: uf.fileKind,
+          });
+        }
       }
-      const uploadedList = (data.files || []).map((uf: any) => ({
-        name: uf.filename,
-        filename: uf.filename,
-        storedFilename: uf.storedFilename,
-        fileUrl: uf.fileUrl,
-        size: uf.fileSize,
-        type: uf.fileFormat,
-        fileFormat: uf.fileFormat,
-        fileKind: uf.fileKind,
-      }));
       setFiles((prev) => [...prev, ...uploadedList]);
       setRawFiles((prev) => [...prev, ...fileList]);
     } catch {
@@ -199,6 +224,11 @@ export default function CustomPrintPage() {
     setIsSubmitting(true);
     const requestNumber = generateRequestNumber();
 
+    const finalColorLabel =
+      colorMode === "MULTICOLOUR"
+        ? `Multicolour (Image Ref)${multicolourNotes.trim() ? `: ${multicolourNotes.trim()}` : ""}`
+        : preferredColor;
+
     const payload = {
       requestNumber,
       projectTitle,
@@ -208,8 +238,8 @@ export default function CustomPrintPage() {
       dimensions: dimensions || (cadSpecs ? `${cadSpecs.x} x ${cadSpecs.y} x ${cadSpecs.z} mm` : null),
       quantity,
       preferredMaterial,
-      preferredColor,
-      multicolourRequired,
+      preferredColor: finalColorLabel,
+      multicolourRequired: colorMode === "MULTICOLOUR" || multicolourRequired,
       finish,
       targetBudget: targetBudget ? Number(targetBudget) : null,
       guestName,
@@ -377,6 +407,7 @@ export default function CustomPrintPage() {
                 rawFiles[0] ||
                 null
               }
+              selectedColorHex={selectedColorHex}
               title={files[0]?.name || "3D mesh preview"}
               onModelLoaded={(specs) => setCadSpecs(specs)}
             />
@@ -435,12 +466,12 @@ export default function CustomPrintPage() {
 
                 <div>
                   <h2 className="text-lg font-bold text-[var(--ink)]">
-                    {hasModel ? "Upload 3D CAD files" : "Upload reference images or sketches (optional)"}
+                    {hasModel ? "Upload 3D CAD & reference files" : "Upload reference images, sketches or CAD specs (optional)"}
                   </h2>
                   <p className="text-xs text-[var(--ink-muted)] mt-0.5">
                     {hasModel
-                      ? "Supports STL, OBJ, 3MF, STEP, and reference PDF/image files up to 50MB."
-                      : "Share sketches, photos, or dimension notes — our CAD engineers will design & quote your part."}
+                      ? "Attach multiple STLs, STEP, 3MF, OBJ models and reference images/PDFs in one request."
+                      : "Share multiple sketches, colour reference photos, or PDFs — our CAD engineers will design & quote your part."}
                   </p>
                 </div>
 
@@ -472,34 +503,63 @@ export default function CustomPrintPage() {
                 )}
 
                 {files.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[var(--ink)]">
-                      Uploaded files ({files.length})
-                    </p>
-                    {files.map((file, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-[14px] bg-[var(--bg-canvas)] flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Box className="w-4 h-4 text-[var(--ink)] shrink-0" />
-                          <span className="font-semibold text-[var(--ink)] truncate">
-                            {file.name}
-                          </span>
-                          <span className="text-[var(--ink-muted)] shrink-0">
-                            ({(file.size / 1024).toFixed(0)} KB)
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeFile(idx)}
-                          aria-label={`Remove ${file.name}`}
-                          className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[#B42318]"
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[var(--ink)]">
+                        Attached files ({files.length})
+                      </p>
+                      <label className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] cursor-pointer hover:underline">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add more STL / images</span>
+                        <input
+                          type="file"
+                          multiple
+                          accept=".stl,.obj,.3mf,.step,.stp,.pdf,.png,.jpg,.jpeg,.webp"
+                          onChange={handleFileDrop}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    {files.map((file, idx) => {
+                      const isImage = ["png", "jpg", "jpeg", "webp"].includes(
+                        (file.fileFormat || "").toLowerCase()
+                      );
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-[14px] bg-[var(--bg-canvas)] flex items-center justify-between gap-3 text-xs"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {isImage ? (
+                              <img
+                                src={file.fileUrl}
+                                alt={file.name}
+                                className="w-10 h-10 rounded-[10px] object-cover border border-[var(--border-subtle)] shrink-0"
+                              />
+                            ) : (
+                              <Box className="w-4 h-4 text-[var(--ink)] shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[var(--ink)] truncate block">
+                                {file.name}
+                              </span>
+                              <span className="text-[11px] text-[var(--ink-muted)]">
+                                {(file.size / 1024).toFixed(0)} KB •{" "}
+                                {isImage ? "Reference image" : (file.fileFormat || "CAD").toUpperCase()}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeFile(idx)}
+                            aria-label={`Remove ${file.name}`}
+                            className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[#B42318]"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -548,49 +608,170 @@ export default function CustomPrintPage() {
                   </div>
 
                   {/* Valid Colors for Selected Material */}
-                  <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[var(--ink)]">
-                        Supported colours for {preferredMaterial}
+                  {/* Colour Mode & Live BOS Filament Stock Availability */}
+                  <div className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        <span>Colour configuration ({preferredMaterial})</span>
                       </span>
-                      <span className="text-[var(--ink-muted)]">{preferredColor}</span>
+                      <span className="text-[var(--ink-muted)] truncate max-w-[55%]">
+                        {colorMode === "MULTICOLOUR" ? "Multicolour (Image Ref)" : preferredColor}
+                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {availableColors.map((col) => (
-                        <button
-                          key={col.id}
-                          type="button"
-                          onClick={() => {
-                            setPreferredColor(col.name);
-                            if (col.isMulticolour) setMulticolourRequired(true);
-                          }}
-                          className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-2 ${
-                            preferredColor === col.name
-                              ? "bg-[var(--accent)] text-white"
-                              : "bg-[var(--bg-canvas)] text-[var(--ink)]"
-                          }`}
-                        >
-                          <span
-                            className="w-3.5 h-3.5 rounded-full border border-black/20"
-                            style={{ backgroundColor: col.hexCode }}
-                          />
-                          <span>{col.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
 
-                  {activeMat?.supportsMulticolour && (
-                    <label className="flex items-center gap-2.5 text-xs font-semibold text-[var(--ink)] pt-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={multicolourRequired}
-                        onChange={(e) => setMulticolourRequired(e.target.checked)}
-                        className="w-4 h-4 accent-[var(--accent)]"
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {[
+                        {
+                          id: "SINGLE" as const,
+                          label: "Single Colour",
+                          sub: "Standard studio spool",
+                        },
+                        {
+                          id: "MULTICOLOUR" as const,
+                          label: "Multicolour",
+                          sub: "Based on reference image",
+                        },
+                        {
+                          id: "CUSTOM" as const,
+                          label: "Custom Colour",
+                          sub: "Bambu Lab chart & stock",
+                        },
+                      ].map((modeOpt) => {
+                        const active = colorMode === modeOpt.id;
+                        return (
+                          <button
+                            key={modeOpt.id}
+                            type="button"
+                            onClick={() => {
+                              setColorMode(modeOpt.id);
+                              if (modeOpt.id === "MULTICOLOUR") {
+                                setMulticolourRequired(true);
+                                setPreferredColor("Multicolour (Image Reference)");
+                              } else {
+                                setMulticolourRequired(false);
+                                if (modeOpt.id === "CUSTOM") {
+                                  const firstInStock =
+                                    BAMBU_FILAMENT_COLORS.find(
+                                      (sw) => colorStock[sw.code]?.status !== "OUT_OF_STOCK"
+                                    ) || BAMBU_FILAMENT_COLORS[0];
+                                  setPreferredColor(formatBambuColorLabel(firstInStock));
+                                  setSelectedColorHex(firstInStock.hex);
+                                } else if (availableColors[0]) {
+                                  setPreferredColor(availableColors[0].name);
+                                  setSelectedColorHex(availableColors[0].hexCode || "#171617");
+                                }
+                              }
+                            }}
+                            className={`text-left px-3 py-2.5 rounded-[14px] border-2 transition-all ${
+                              active
+                                ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--ink)]"
+                                : "border-transparent bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                            }`}
+                          >
+                            <div className="text-xs font-bold text-[var(--ink)]">{modeOpt.label}</div>
+                            <div className="text-[11px]">{modeOpt.sub}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {colorMode === "SINGLE" && (
+                      <div className="flex flex-wrap gap-2">
+                        {availableColors.map((col) => (
+                          <button
+                            key={col.id}
+                            type="button"
+                            onClick={() => {
+                              setPreferredColor(col.name);
+                              setSelectedColorHex(col.hexCode || "#171617");
+                              setMulticolourRequired(false);
+                            }}
+                            className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-2 ${
+                              preferredColor === col.name
+                                ? "bg-[var(--accent)] text-white"
+                                : "bg-[var(--bg-canvas)] text-[var(--ink)]"
+                            }`}
+                          >
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-black/20"
+                              style={{ backgroundColor: col.hexCode }}
+                            />
+                            <span>{col.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {colorMode === "MULTICOLOUR" && (
+                      <div className="p-4 rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className="w-6 h-6 rounded-full border border-black/15 shrink-0"
+                              style={{
+                                background:
+                                  "conic-gradient(#C12E1F, #FF6A13, #FEC600, #00AE42, #0086D6, #5E43B7, #C12E1F)",
+                              }}
+                            />
+                            <div>
+                              <p className="text-xs font-bold text-[var(--ink)]">
+                                Multicolour matched from your reference image
+                              </p>
+                              <p className="text-[11px] text-[var(--ink-muted)]">
+                                Upload reference image(s) showing exact colour placement; we configure AMS multi-filament slicing to match.
+                              </p>
+                            </div>
+                          </div>
+                          <label className="min-h-[38px] px-3 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer shrink-0 hover:border-[var(--border-strong)]">
+                            <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                            <span>Attach image</span>
+                            <input
+                              type="file"
+                              multiple
+                              accept=".png,.jpg,.jpeg,.webp,.pdf"
+                              onChange={handleFileDrop}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        {files.some((f) => ["png", "jpg", "jpeg", "webp"].includes((f.fileFormat || "").toLowerCase())) && (
+                          <div className="flex flex-wrap gap-2">
+                            {files
+                              .filter((f) => ["png", "jpg", "jpeg", "webp"].includes((f.fileFormat || "").toLowerCase()))
+                              .map((img, i) => (
+                                <img
+                                  key={i}
+                                  src={img.fileUrl}
+                                  alt={img.name}
+                                  className="w-12 h-12 rounded-[10px] object-cover border border-[var(--border-subtle)]"
+                                />
+                              ))}
+                          </div>
+                        )}
+
+                        <input
+                          type="text"
+                          value={multicolourNotes}
+                          onChange={(e) => setMulticolourNotes(e.target.value)}
+                          placeholder="Optional colour notes (e.g. Base Black, Top Logo Red, Letters White)"
+                          className="app-input w-full h-10 px-3 text-xs"
+                        />
+                      </div>
+                    )}
+
+                    {colorMode === "CUSTOM" && (
+                      <BambuColorPicker
+                        selectedLabel={preferredColor}
+                        colorStock={colorStock}
+                        onSelect={(label, swatch) => {
+                          setPreferredColor(label);
+                          setSelectedColorHex(swatch.hex);
+                        }}
                       />
-                      <span>Multi-colour print required (AMS / multi-filament)</span>
-                    </label>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 <div className="app-card p-5 sm:p-7 space-y-4">

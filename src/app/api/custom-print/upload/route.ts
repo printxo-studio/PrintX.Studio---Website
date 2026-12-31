@@ -4,14 +4,17 @@ import { validateUploadFile, saveLocalFile } from "@/lib/storage";
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const files = formData.getAll("files") as File[];
+    const rawFiles = [
+      ...formData.getAll("files"),
+      ...formData.getAll("file"),
+    ].filter((f): f is File => f instanceof File);
 
-    if (!files || files.length === 0) {
+    if (!rawFiles || rawFiles.length === 0) {
       return NextResponse.json({ error: "No files uploaded" }, { status: 400 });
     }
 
     const uploaded = [];
-    for (const file of files) {
+    for (const file of rawFiles) {
       const check = validateUploadFile(file.name, file.size);
       if (!check.valid) {
         return NextResponse.json({ error: check.error }, { status: 400 });
@@ -20,8 +23,9 @@ export async function POST(request: Request) {
       const buffer = Buffer.from(bytes);
       const saved = await saveLocalFile(buffer, file.name, "uploads/custom-models");
       uploaded.push({
+        id: saved.id,
         filename: saved.filename,
-        storedFilename: saved.url.split("/").pop(),
+        storedFilename: saved.id,
         fileUrl: saved.url,
         fileSize: saved.size,
         fileFormat: saved.mimeType.toLowerCase(),

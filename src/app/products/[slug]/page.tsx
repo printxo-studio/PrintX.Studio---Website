@@ -25,7 +25,7 @@ import { useCart, useWishlist, trackWebsiteActivity } from "@/lib/store";
 import ModelViewer from "@/components/3d/ModelViewer";
 import ProductCard from "@/components/products/ProductCard";
 import ProductReviewsSection from "@/components/products/ProductReviewsSection";
-import BambuColorPicker from "@/components/products/BambuColorPicker";
+import BambuColorPicker, { ColorStockEntry } from "@/components/products/BambuColorPicker";
 import {
   BAMBU_FILAMENT_COLORS,
   findBambuColorByName,
@@ -62,6 +62,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
   const [isAdded, setIsAdded] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [colorStock, setColorStock] = useState<Record<string, ColorStockEntry>>({});
 
   React.useEffect(() => {
     setLoading(true);
@@ -121,6 +122,13 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
             data.products.filter((p: any) => p.slug !== slug).slice(0, 4)
           );
         }
+      })
+      .catch(() => {});
+
+    fetch(`/api/materials`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.colorStock) setColorStock(d.colorStock);
       })
       .catch(() => {});
   }, [slug]);
@@ -469,6 +477,7 @@ export default function ProductDetailPage({ params }: ProductPageProps) {
           ) : (
             <BambuColorPicker
               selectedLabel={selectedColor}
+              colorStock={colorStock}
               onSelect={(label, swatch) => {
                 setSelectedColor(label);
                 setSelectedColorHex(swatch.hex);

@@ -10,14 +10,21 @@ import {
   formatBambuColorLabel,
 } from "@/lib/bambu-colors";
 
+export type ColorStockEntry = {
+  status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+  remainingGrams?: number;
+};
+
 interface BambuColorPickerProps {
   selectedLabel: string;
   onSelect: (label: string, swatch: BambuColorSwatch) => void;
+  colorStock?: Record<string, ColorStockEntry>;
 }
 
 export default function BambuColorPicker({
   selectedLabel,
   onSelect,
+  colorStock,
 }: BambuColorPickerProps) {
   const [activeLine, setActiveLine] = useState<BambuFilamentLine | "ALL">("PLA Basic");
 
@@ -57,9 +64,12 @@ export default function BambuColorPicker({
       </div>
 
       {/* Official Bambu Lab Swatch Chart */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
         {visibleSwatches.map((swatch) => {
           const fullLabel = formatBambuColorLabel(swatch);
+          const stockInfo = colorStock?.[swatch.code];
+          const isOut = stockInfo?.status === "OUT_OF_STOCK";
+          const isLow = stockInfo?.status === "LOW_STOCK";
           const isSelected =
             selectedLabel === fullLabel ||
             selectedLabel.toLowerCase().includes(`(${swatch.code.toLowerCase()})`);
@@ -73,13 +83,16 @@ export default function BambuColorPicker({
             <button
               key={`${swatch.line}-${swatch.code}`}
               type="button"
+              disabled={isOut}
               onClick={() => onSelect(fullLabel, swatch)}
-              className={`min-h-[42px] px-2.5 py-1.5 rounded-[14px] text-left border flex items-center gap-2 transition-all ${
-                isSelected
+              className={`min-h-[46px] px-2.5 py-1.5 rounded-[14px] text-left border flex items-center gap-2 transition-all ${
+                isOut
+                  ? "border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 text-[var(--ink-muted)] opacity-55 cursor-not-allowed"
+                  : isSelected
                   ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--ink)] ring-1 ring-[var(--accent)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink)] hover:border-[var(--border-strong)]"
               }`}
-              title={`${swatch.name} (${swatch.line} • ${swatch.code})`}
+              title={`${swatch.name} (${swatch.line} • ${swatch.code})${isOut ? " — Out of stock" : isLow ? " — Low stock" : ""}`}
             >
               <span
                 className={`w-4 h-4 rounded-full shrink-0 border ${
@@ -92,10 +105,18 @@ export default function BambuColorPicker({
                   {swatch.name}
                 </span>
                 <span className="block text-[10px] text-[var(--ink-muted)] truncate leading-tight">
-                  {swatch.code}
+                  {isOut ? (
+                    <span className="text-[#B42318] font-semibold">Out of stock</span>
+                  ) : isLow ? (
+                    <span className="text-amber-600 font-semibold">{swatch.code} • Low stock</span>
+                  ) : (
+                    swatch.code
+                  )}
                 </span>
               </span>
-              {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />}
+              {isSelected && !isOut && (
+                <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              )}
             </button>
           );
         })}
