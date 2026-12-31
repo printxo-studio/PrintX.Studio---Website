@@ -65,7 +65,7 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
       return {
         transform: `translateX(${dragOffset}px) rotate(${dragOffset * 0.05}deg) scale(1)`,
         transformOrigin: "bottom center",
-        zIndex: 30,
+        zIndex: 10,
         opacity: 1,
       };
     }
@@ -80,7 +80,7 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
     return {
       transform: `translateX(${sign * xShifts[idx]}px) translateY(${idx * 5}px) rotate(${sign * angles[idx]}deg) scale(${scales[idx]})`,
       transformOrigin: "bottom center",
-      zIndex: 30 - idx * 5,
+      zIndex: 10 - idx * 2,
       opacity: idx >= 3 ? 0.45 : 1 - idx * 0.14,
     };
   };
@@ -94,7 +94,7 @@ export default function CategoryStackMobile({ categories }: CategoryStackMobileP
   };
 
   return (
-    <div className="lg:hidden space-y-3.5 overflow-hidden py-1">
+    <div className="lg:hidden relative z-0 isolate space-y-3.5 overflow-hidden py-1">
       {/* Stacked Deck (1.75x upscaled: 231px x 308px) */}
       <div
         className="relative mx-auto w-full max-w-[380px] h-[334px] flex items-end justify-center select-none touch-pan-y"

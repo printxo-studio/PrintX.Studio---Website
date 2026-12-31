@@ -148,6 +148,7 @@
   border-radius: 15px;
   cursor: pointer;
   overflow: hidden;
+  isolation: isolate;
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
 }
