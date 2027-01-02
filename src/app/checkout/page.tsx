@@ -16,7 +16,7 @@ import {
 import { useCart, trackWebsiteActivity } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import { formatCurrency } from "@/lib/utils";
-import { createCheckoutSession } from "@/lib/stripe";
+import { launchRazorpayCheckout } from "@/lib/payments/client-checkout";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -31,9 +31,13 @@ export default function CheckoutPage() {
   const [state, setState] = useState("Karnataka");
   const [postalCode, setPostalCode] = useState("560001");
   const [deliveryMethod, setDeliveryMethod] = useState<"standard" | "priority">("standard");
-  const [paymentMethod, setPaymentMethod] = useState<"stripe" | "upi" | "cod">("stripe");
+  const [paymentMethod, setPaymentMethod] = useState<"upi" | "card" | "cod">("upi");
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<{
+    orderId: string;
+    orderNumber: string;
+  } | null>(null);
 
   useEffect(() => {
     if (customer) {
@@ -82,63 +86,102 @@ export default function CheckoutPage() {
     trackWebsiteActivity({ eventType: "CHECKOUT_START", metadata: { itemCount: items.length, total: grandTotal } });
 
     try {
-      const idempotencyKey = `chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: items.map((it) => ({
-            productId: it.productId || it.product?.id || null,
-            name: it.product?.name || "Custom 3D Print Part",
-            sku: it.product?.sku || null,
-            quantity: Number(it.quantity || 1),
-            selectedMaterial: it.selectedMaterial || it.product?.material || null,
-            selectedColor: it.selectedColor || null,
-            notes: it.notes || null,
-          })),
-          shippingAddress: {
-            fullName,
-            email,
-            phone,
-            street,
-            city,
-            state,
-            postalCode,
-            country: "India",
-          },
-          deliveryMethod,
-          paymentMethod,
-          couponCode: coupon?.code || null,
-          idempotencyKey,
-        }),
-      });
+      let targetOrderId = pendingOrder?.orderId;
+      let targetOrderNumber = pendingOrder?.orderNumber;
+      let rzpConfig: any = null;
 
-      const checkoutResult = await res.json();
-      if (!res.ok || !checkoutResult.success) {
-        throw new Error(checkoutResult.error || "Failed to process order");
-      }
-
-      const orderNumber = checkoutResult.orderNumber;
-
-      if (paymentMethod === "stripe") {
-        const session = await createCheckoutSession({
-          orderNumber,
-          amountInINR: grandTotal,
-          customerEmail: email,
-          successUrl: `${window.location.origin}/checkout/success?orderNumber=${orderNumber}`,
-          cancelUrl: `${window.location.origin}/checkout?canceled=true`,
+      if (pendingOrder && paymentMethod !== "cod") {
+        // Retry payment against existing pending server order cleanly instead of creating duplicate order
+        const retryRes = await fetch("/api/payments/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: pendingOrder.orderId,
+            preferredMethod: paymentMethod === "upi" ? "upi" : "card",
+          }),
         });
-
-        clearCart();
-
-        if (session.url) {
-          window.location.href = session.url;
+        const retryData = await retryRes.json();
+        if (!retryRes.ok || !retryData.success) {
+          throw new Error(retryData.error || "Could not re-initialize payment.");
+        }
+        if (retryData.alreadyPaid) {
+          clearCart();
+          router.push(`/checkout/success?orderNumber=${pendingOrder.orderNumber}`);
           return;
         }
+        rzpConfig = retryData.razorpay;
+      } else {
+        const idempotencyKey = `chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const res = await fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: items.map((it) => ({
+              productId: it.productId || it.product?.id || null,
+              name: it.product?.name || "Custom 3D Print Part",
+              sku: it.product?.sku || null,
+              quantity: Number(it.quantity || 1),
+              selectedMaterial: it.selectedMaterial || it.product?.material || null,
+              selectedColor: it.selectedColor || null,
+              notes: it.notes || null,
+            })),
+            shippingAddress: {
+              fullName,
+              email,
+              phone,
+              street,
+              city,
+              state,
+              postalCode,
+              country: "India",
+            },
+            deliveryMethod,
+            paymentMethod,
+            couponCode: coupon?.code || null,
+            idempotencyKey,
+          }),
+        });
+
+        const checkoutResult = await res.json();
+        if (!res.ok || !checkoutResult.success) {
+          throw new Error(checkoutResult.error || "Failed to process order");
+        }
+
+        targetOrderId = checkoutResult.orderId;
+        targetOrderNumber = checkoutResult.orderNumber;
+
+        if (!checkoutResult.requiresPayment || paymentMethod === "cod") {
+          clearCart();
+          router.push(`/checkout/success?orderNumber=${targetOrderNumber}`);
+          return;
+        }
+
+        setPendingOrder({ orderId: targetOrderId!, orderNumber: targetOrderNumber! });
+        rzpConfig = checkoutResult.razorpay;
       }
 
-      clearCart();
-      router.push(`/checkout/success?orderNumber=${orderNumber}`);
+      const paymentOutcome = await launchRazorpayCheckout(
+        targetOrderId!,
+        targetOrderNumber!,
+        rzpConfig
+      );
+
+      if (paymentOutcome.verified) {
+        clearCart();
+        router.push(`/checkout/success?orderNumber=${targetOrderNumber}`);
+        return;
+      }
+
+      if (paymentOutcome.pending) {
+        router.push(`/checkout/success?orderNumber=${targetOrderNumber}`);
+        return;
+      }
+
+      setErrorMessage(
+        paymentOutcome.error ||
+          "Payment was not completed. Your order draft is saved — click Pay to retry."
+      );
+      setIsProcessing(false);
     } catch (err: any) {
       console.error("Order processing error:", err);
       setErrorMessage(
@@ -326,20 +369,20 @@ export default function CheckoutPage() {
               <div className="space-y-2.5">
                 {[
                   {
-                    id: "stripe" as const,
-                    title: "Credit / debit card (Stripe)",
-                    desc: "Visa, Mastercard, RuPay & international cards",
-                    icon: CreditCard,
-                  },
-                  {
                     id: "upi" as const,
-                    title: "Instant UPI / QR code",
-                    desc: "Google Pay, PhonePe, Paytm, BHIM",
+                    title: "UPI Apps & Dynamic UPI QR",
+                    desc: "Google Pay, PhonePe, Paytm, BHIM & instant QR scan (Razorpay)",
                     icon: Sparkles,
                   },
                   {
+                    id: "card" as const,
+                    title: "Debit & Credit Cards (3-D Secure / OTP)",
+                    desc: "Visa, Mastercard, RuPay & Amex secured via Razorpay",
+                    icon: CreditCard,
+                  },
+                  {
                     id: "cod" as const,
-                    title: "Cash on delivery",
+                    title: "Cash on Delivery",
                     desc: "Verified by phone prior to printing",
                     icon: Truck,
                   },

@@ -176,6 +176,9 @@ model Order {
   invoices         Invoice[]
   shipments        Shipment[]
   customRequests   CustomPrintRequest[]
+  payments         Payment[]
+  paymentEvents    PaymentEvent[]
+  paymentRefunds   PaymentRefund[]
 }
 
 model OrderItem {
@@ -263,19 +266,74 @@ model InvoiceItem {
 }
 
 model Payment {
-  id              String   @id @default(cuid())
-  paymentCode     String   @unique
-  invoiceId       String?
-  invoice         Invoice? @relation(fields: [invoiceId], references: [id])
-  customerId      String
-  customer        Customer @relation(fields: [customerId], references: [id])
+  id               String          @id @default(cuid())
+  paymentCode      String          @unique
+  invoiceId        String?
+  invoice          Invoice?        @relation(fields: [invoiceId], references: [id])
+  orderId          String?
+  order            Order?          @relation(fields: [orderId], references: [id])
+  customerId       String
+  customer         Customer        @relation(fields: [customerId], references: [id])
+  amount           Float
+  currency         String          @default("INR")
+  paymentDate      DateTime        @default(now())
+  paymentMethod    String          @default("UPI")
+  methodDetail     String?
+  referenceNumber  String?
+  gateway          String?
+  gatewayOrderId   String?
+  gatewayPaymentId String?         @unique
+  gatewaySignature String?
+  gatewayFee       Float           @default(0)
+  gatewayTax       Float           @default(0)
+  settlementStatus String          @default("PENDING")
+  refundStatus     String          @default("NONE")
+  refundedAmount   Float           @default(0)
+  lifecycleStatus  String          @default("CONFIRMED")
+  verifiedAt       DateTime?
+  status           String          @default("CONFIRMED")
+  notes            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @default(now()) @updatedAt
+
+  events           PaymentEvent[]
+  refunds          PaymentRefund[]
+}
+
+model PaymentEvent {
+  id               String   @id @default(cuid())
+  paymentId        String?
+  payment          Payment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  orderId          String?
+  order            Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway          String   @default("RAZORPAY")
+  eventType        String
+  gatewayEventId   String?  @unique
+  gatewayOrderId   String?
+  gatewayPaymentId String?
+  status           String
+  amount           Float?
+  payloadSummary   String?
+  createdAt        DateTime @default(now())
+}
+
+model PaymentRefund {
+  id              String    @id @default(cuid())
+  refundCode      String    @unique
+  paymentId       String
+  payment         Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  orderId         String?
+  order           Order?    @relation(fields: [orderId], references: [id])
+  gateway         String    @default("RAZORPAY")
+  gatewayRefundId String?   @unique
   amount          Float
-  paymentDate     DateTime @default(now())
-  paymentMethod   String   @default("UPI")
-  referenceNumber String?
-  status          String   @default("CONFIRMED")
-  notes           String?
-  createdAt       DateTime @default(now())
+  currency        String    @default("INR")
+  reason          String?
+  status          String    @default("PENDING")
+  initiatedBy     String?
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
 }
 
 model Coupon {

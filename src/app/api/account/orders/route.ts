@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 
 const BLOCKED_ORDER_STATUSES = new Set([
   "IN_PRODUCTION",
@@ -31,38 +31,58 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const orders = await prisma.order.findMany({
-      where: { customerId: session.customerId },
-      orderBy: { orderDate: "desc" },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                sku: true,
-                name: true,
-                materialName: true,
-                imageUrl: true,
-                images: true,
+    const orders = await withDbRetry(() =>
+      prisma.order.findMany({
+        where: { customerId: session.customerId },
+        orderBy: { orderDate: "desc" },
+        include: {
+          items: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  sku: true,
+                  name: true,
+                  materialName: true,
+                  imageUrl: true,
+                  images: true,
+                },
               },
             },
           },
-        },
-        shipments: {
-          orderBy: { createdAt: "desc" },
-        },
-        invoices: {
-          select: {
-            id: true,
-            invoiceNumber: true,
-            grandTotal: true,
-            status: true,
-            invoiceDate: true,
+          shipments: {
+            orderBy: { createdAt: "desc" },
+          },
+          invoices: {
+            select: {
+              id: true,
+              invoiceNumber: true,
+              grandTotal: true,
+              status: true,
+              invoiceDate: true,
+            },
+          },
+          payments: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              paymentCode: true,
+              paymentMethod: true,
+              methodDetail: true,
+              gateway: true,
+              gatewayPaymentId: true,
+              referenceNumber: true,
+              status: true,
+              lifecycleStatus: true,
+              refundStatus: true,
+              refundedAmount: true,
+              verifiedAt: true,
+            },
           },
         },
-      },
-    });
+      })
+    );
 
     const orderIds = orders.map((o) => o.id);
     let jobs: Array<{ id: string; orderId: string | null; status: string; startedAt: Date | null }> = [];

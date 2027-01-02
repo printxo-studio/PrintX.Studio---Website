@@ -22,12 +22,14 @@ import {
   Check,
   AlertCircle,
   Trash2,
+  CreditCard,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useWishlist, useCart } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import OrderTrackingPipeline from "@/components/orders/OrderTrackingPipeline";
 import SwipeableSavedCard from "@/components/account/SwipeableSavedCard";
+import { launchRazorpayCheckout } from "@/lib/payments/client-checkout";
 
 function AccountDashboardContent() {
   const searchParams = useSearchParams();
@@ -46,6 +48,7 @@ function AccountDashboardContent() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [retryingPaymentId, setRetryingPaymentId] = useState<string | null>(null);
   const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
   const [customRequests, setCustomRequests] = useState<any[]>([]);
@@ -209,6 +212,40 @@ function AccountDashboardContent() {
       setOrderNotice("Network error while cancelling order.");
     } finally {
       setCancellingOrderId(null);
+    }
+  };
+
+  const handleRetryPayment = async (order: any) => {
+    setRetryingPaymentId(order.id);
+    setOrderNotice(null);
+    try {
+      const res = await fetch("/api/payments/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, preferredMethod: "upi" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setOrderNotice(data.error || "Unable to initiate payment retry.");
+        return;
+      }
+      if (data.alreadyPaid) {
+        setOrderNotice(`Payment for ${order.orderNumber} is already verified.`);
+        await fetchOrders();
+        return;
+      }
+      const outcome = await launchRazorpayCheckout(order.id, order.orderNumber, data.razorpay);
+      if (outcome.verified) {
+        setOrderNotice(`Payment verified for ${order.orderNumber}!`);
+        await fetchOrders();
+      } else if (outcome.error) {
+        setOrderNotice(outcome.error);
+        await fetchOrders();
+      }
+    } catch {
+      setOrderNotice("Network error while initiating payment.");
+    } finally {
+      setRetryingPaymentId(null);
     }
   };
 
@@ -436,9 +473,23 @@ function AccountDashboardContent() {
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent)] text-white">
                           {liveShipment?.status || order.shippingStatus || order.overallStatus}
                         </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            order.paymentStatus === "PAID"
+                              ? "bg-[#E6F4EA] text-[#1E6B45]"
+                              : order.paymentStatus === "REFUNDED"
+                              ? "bg-[#EEF2FF] text-[#3730A3]"
+                              : order.paymentStatus === "FAILED"
+                              ? "bg-[#FDECEC] text-[#B42318]"
+                              : "bg-[#FEF3C7] text-[#92400E]"
+                          }`}
+                        >
+                          Pay: {order.paymentStatus}
+                        </span>
                       </div>
                       <p className="text-xs text-[var(--ink-muted)]">
                         Ordered {formatDate(order.orderDate || order.createdAt)}
+                        {order.payments?.[0]?.methodDetail ? ` • ${order.payments[0].methodDetail}` : ""}
                       </p>
                     </div>
 
@@ -446,6 +497,22 @@ function AccountDashboardContent() {
                       <span className="text-base font-bold text-[var(--ink)]">
                         {formatCurrency(order.totalAmount)}
                       </span>
+                      {order.paymentStatus !== "PAID" &&
+                        order.paymentStatus !== "REFUNDED" &&
+                        order.overallStatus !== "CANCELLED" &&
+                        order.payments?.[0]?.gateway !== "COD" && (
+                          <button
+                            type="button"
+                            onClick={() => handleRetryPayment(order)}
+                            disabled={retryingPaymentId === order.id}
+                            className="min-h-[44px] px-3.5 rounded-full app-pill-accent text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>
+                              {retryingPaymentId === order.id ? "Opening..." : "Complete payment"}
+                            </span>
+                          </button>
+                        )}
                       {order.canCancel && (
                         <button
                           type="button"
