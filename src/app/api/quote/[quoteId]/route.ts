@@ -49,7 +49,7 @@ export async function GET(
           `<html><body style="font-family: sans-serif; text-align: center; padding: 40px;">
             <h2>Authentication Required</h2>
             <p>Please sign in to view and print your quotation.</p>
-            <a href="/account?tab=quotes">Sign In to PrintX Account</a>
+            <a href="/account?tab=quotes">Sign In to Layers 3D Account</a>
           </body></html>`,
           { status: 401, headers: { "Content-Type": "text/html" } }
         );

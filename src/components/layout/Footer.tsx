@@ -1,10 +1,57 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Mail, Phone, MapPin } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import SocialMediaDock from "./SocialMediaDock";
 
+interface FooterSettings {
+  footerTagline: string;
+  footerAddress: string;
+  footerEmail: string;
+  footerPhone: string;
+  footerLegalNote: string;
+  footerCopyrightName: string;
+}
+
+const DEFAULT_FOOTER: FooterSettings = {
+  footerTagline:
+    "Bespoke 3D printed products, functional engineering components, and rapid on-demand additive manufacturing.",
+  footerAddress: "Coimbatore North, Coimbatore, Tamilnadu - 641027",
+  footerEmail: "printxo.studio@gmail.com",
+  footerPhone: "+91 87784 41324",
+  footerLegalNote: "Stripe, UPI & Cards accepted • Made in India",
+  footerCopyrightName: "Layers 3D",
+};
+
 export default function Footer() {
+  const [footer, setFooter] = useState<FooterSettings>(DEFAULT_FOOTER);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const s = d?.settings;
+        if (!s) return;
+        setFooter({
+          footerTagline: s.footerTagline?.trim() || DEFAULT_FOOTER.footerTagline,
+          footerAddress: s.footerAddress?.trim() || DEFAULT_FOOTER.footerAddress,
+          footerEmail: s.footerEmail?.trim() || DEFAULT_FOOTER.footerEmail,
+          footerPhone: s.footerPhone?.trim() || DEFAULT_FOOTER.footerPhone,
+          footerLegalNote: s.footerLegalNote?.trim() || DEFAULT_FOOTER.footerLegalNote,
+          footerCopyrightName:
+            s.footerCopyrightName?.trim() || DEFAULT_FOOTER.footerCopyrightName,
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  const copyrightLabel =
+    footer.footerCopyrightName.toLowerCase().includes("printx")
+      ? "Layers 3D"
+      : footer.footerCopyrightName;
+
   return (
     <footer className="lg:pl-[96px] pb-28 lg:pb-12 pt-5 sm:pt-8 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-muted)]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
@@ -14,20 +61,20 @@ export default function Footer() {
               <BrandLogo />
             </Link>
             <p className="text-xs leading-relaxed text-[var(--ink-muted)] max-w-xs">
-              Bespoke 3D printed products, functional engineering components, and rapid on-demand additive manufacturing.
+              {footer.footerTagline}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5 text-xs pt-0.5">
               <div className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                <span>PrintX Studio Labs, Bengaluru, India</span>
+                <span>{footer.footerAddress}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                <span>support@printx.studio</span>
+                <span>{footer.footerEmail}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                <span>+91 98765 43210</span>
+                <span>{footer.footerPhone}</span>
               </div>
             </div>
           </div>
@@ -123,8 +170,18 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-1.5 text-xs px-1 text-center sm:text-left">
-          <p>© {new Date().getFullYear()} PrintX Studio. All rights reserved.</p>
-          <p className="text-[var(--ink-muted)]">Stripe, UPI &amp; Cards accepted • Made in India</p>
+          <p>
+            &copy; {new Date().getFullYear()}{" "}
+            {copyrightLabel === "Layers 3D" ? (
+              <span>
+                Layers<sup className="text-[0.72em] font-bold ml-0.5">3D</sup>
+              </span>
+            ) : (
+              copyrightLabel
+            )}
+            . All rights reserved.
+          </p>
+          <p className="text-[var(--ink-muted)]">{footer.footerLegalNote}</p>
         </div>
       </div>
     </footer>

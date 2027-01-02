@@ -33,7 +33,7 @@ function CheckoutSuccessContent() {
           Order confirmed
         </h1>
         <p className="text-sm text-[var(--ink-muted)] max-w-md mx-auto">
-          Thank you for choosing PrintX Studio. Your models are queued for slicing and additive manufacturing.
+          Thank you for choosing Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup>. Your models are queued for slicing and additive manufacturing.
         </p>
         <div className="inline-block px-4 py-1.5 rounded-full bg-[var(--bg-canvas)] text-xs text-[var(--ink)] font-mono font-semibold">
           Order: {orderNumber}

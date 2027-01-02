@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "PrintX Studio",
-    short_name: "PrintX",
+    name: "Layers 3D",
+    short_name: "Layers 3D",
     description:
       "Bespoke 3D printed creations, rapid on-demand prototyping, and precision additive engineering.",
     start_url: "/",

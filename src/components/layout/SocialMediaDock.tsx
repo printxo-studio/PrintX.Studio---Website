@@ -11,7 +11,6 @@ interface SocialUrls {
   whatsappUrl: string;
   instagramUrl: string;
   facebookUrl: string;
-  amazonUrl: string;
 }
 
 export default function SocialMediaDock({
@@ -22,7 +21,6 @@ export default function SocialMediaDock({
     whatsappUrl: process.env.NEXT_PUBLIC_WHATSAPP_URL || "https://www.whatsapp.com",
     instagramUrl: process.env.NEXT_PUBLIC_INSTAGRAM_URL || "https://www.instagram.com",
     facebookUrl: process.env.NEXT_PUBLIC_FACEBOOK_URL || "https://www.facebook.com",
-    amazonUrl: process.env.NEXT_PUBLIC_AMAZON_URL || "https://www.amazon.in",
   });
 
   useEffect(() => {
@@ -35,7 +33,6 @@ export default function SocialMediaDock({
           whatsappUrl: s.whatsappUrl?.trim() || prev.whatsappUrl,
           instagramUrl: s.instagramUrl?.trim() || prev.instagramUrl,
           facebookUrl: s.facebookUrl?.trim() || prev.facebookUrl,
-          amazonUrl: s.amazonUrl?.trim() || prev.amazonUrl,
         }));
       })
       .catch(() => {});
@@ -65,18 +62,11 @@ export default function SocialMediaDock({
       title: "Follow on Facebook",
       src: "/images/social/facebook.png",
     },
-    {
-      key: "amazon",
-      href: urls.amazonUrl,
-      label: "Amazon",
-      title: "Shop on Amazon",
-      src: "/images/social/amazon.png",
-    },
   ];
 
   return (
     <div
-      aria-label="Social media and store links"
+      aria-label="Social media links"
       className={`uiverse-social-dock ${isVertical ? "flex-col" : "flex-row"} ${className}`}
     >
       {items.map((item) => (

@@ -31,7 +31,7 @@ const READ_STORAGE_KEY = "printxo_read_notifications_v1";
 const SEEN_LIVE_KEY = "printxo_seen_live_notifications_v1";
 // Alert when product remains in cart for 5+ minutes
 const CART_IDLE_THRESHOLD_MS = 5 * 60 * 1000;
-const REALTIME_POLL_MS = 15000;
+const REALTIME_POLL_MS = 60000;
 
 export default function NotificationsBell() {
   const { items, subtotal } = useCart();

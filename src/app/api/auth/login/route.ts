@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
     if (customer.status === "BLOCKED" || customer.isDeactivated) {
       return NextResponse.json(
-        { error: "Your account is temporarily suspended. Please contact PrintX support." },
+        { error: "Your account is temporarily suspended. Please contact Layers 3D support." },
         { status: 403 }
       );
     }

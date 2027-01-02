@@ -2,7 +2,7 @@ import React from "react";
 
 export const metadata = {
   title: "Terms & Conditions",
-  description: "Terms and conditions of PrintX Studio 3D printing services.",
+  description: "Terms and conditions of Layers 3D printing services.",
 };
 
 export default function TermsPage() {
@@ -20,7 +20,7 @@ export default function TermsPage() {
             1. Additive manufacturing tolerances
           </h2>
           <p>
-            PrintX Studio operates precision FDM and SLA/Resin printers. Standard manufacturing tolerances are ±0.15mm for engineering filaments and ±0.05mm for 8K resin. For interference fit or snap-together assemblies, we advise referencing our published design tolerance guidelines.
+            Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> operates precision FDM and SLA/Resin printers. Standard manufacturing tolerances are ±0.15mm for engineering filaments and ±0.05mm for 8K resin. For interference fit or snap-together assemblies, we advise referencing our published design tolerance guidelines.
           </p>
         </section>
 
@@ -38,7 +38,7 @@ export default function TermsPage() {
             3. Order cancellations &amp; strictly no returns / replacements
           </h2>
           <p>
-            Every 3D print produced at PrintX Studio is manufactured on demand to your selected material, dimensions, and filament colour. Accordingly, we maintain a strict <strong>no return and no replacement policy</strong> across all ready-to-order and custom 3D prints once production begins.
+            Every 3D print produced at Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> is manufactured on demand to your selected material, dimensions, and filament colour. Accordingly, we maintain a strict <strong>no return and no replacement policy</strong> across all ready-to-order and custom 3D prints once production begins.
           </p>
           <p>
             Customers may cancel an eligible order directly from their <strong>My Account &rarr; Orders</strong> dashboard <strong>only before printing has started</strong> on our print farm. Once a print job enters production or slicing execution, cancellations are permanently locked.

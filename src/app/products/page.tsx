@@ -165,7 +165,9 @@ function ProductCatalogContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-[var(--ink-muted)]">PrintX Store</p>
+          <p className="text-xs font-medium text-[var(--ink-muted)]">
+            Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> Store
+          </p>
           <h1 className="text-2xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
             Shop 3D prints
           </h1>

@@ -22,8 +22,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | PrintX Studio",
-    default: "PrintX Studio | Precision 3D Printing & Custom Additive Manufacturing",
+    template: "%s | Layers 3D",
+    default: "Layers 3D | Precision 3D Printing & Custom Additive Manufacturing",
   },
   description:
     "Bespoke 3D printed creations, rapid on-demand prototyping, and precision additive engineering. Upload STL/OBJ/3MF files for instant quote and express delivery across India.",
@@ -37,14 +37,14 @@ export const metadata: Metadata = {
     "rapid prototyping",
     "mechanical parts",
   ],
-  authors: [{ name: "PrintX Studio" }],
+  authors: [{ name: "Layers 3D" }],
   manifest: "/manifest.webmanifest",
   openGraph: {
-    title: "PrintX Studio | Precision 3D Printing",
+    title: "Layers 3D | Precision 3D Printing",
     description:
       "Precision 3D printed products and custom additive manufacturing. Upload your CAD models today.",
-    url: "https://printx.studio",
-    siteName: "PrintX Studio",
+    url: "https://layers3d.studio",
+    siteName: "Layers 3D",
     locale: "en_IN",
     type: "website",
   },

@@ -420,7 +420,7 @@ export default function HomePage() {
               Customer reviews
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
-              Verified feedback submitted on PrintX Studio products
+              Verified feedback submitted on Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> products
             </p>
           </div>
           <Link

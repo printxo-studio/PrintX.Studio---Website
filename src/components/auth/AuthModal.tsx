@@ -75,7 +75,7 @@ export default function AuthModal() {
 
         <div className="space-y-1.5 pr-10">
           <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--accent)] text-white text-xs font-semibold">
-            PrintX account
+            Layers<sup className="text-[0.7em] font-extrabold ml-0.5">3D</sup>&nbsp;account
           </span>
           <h2 id="auth-modal-title" className="text-2xl font-bold text-[var(--ink)]">
             {authMode === "login" ? "Welcome back" : "Create your account"}
@@ -248,7 +248,7 @@ export default function AuthModal() {
         <div className="text-center pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
           {authMode === "login" ? (
             <span>
-              New to PrintX Studio?{" "}
+              New to Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup>?{" "}
               <button
                 type="button"
                 onClick={() => {

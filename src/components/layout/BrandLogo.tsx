@@ -5,6 +5,17 @@ interface BrandLogoProps {
   size?: "sm" | "md";
 }
 
+export function BrandText({ className = "" }: { className?: string }) {
+  return (
+    <span className={className}>
+      Layers
+      <sup className="text-[0.68em] font-black text-[var(--accent)] ml-0.5 align-super">
+        3D
+      </sup>
+    </span>
+  );
+}
+
 export default function BrandLogo({ size = "md" }: BrandLogoProps) {
   const iconSize = size === "sm" ? "w-7 h-7" : "w-8 h-8 sm:w-9 sm:h-9";
   const textSize = size === "sm" ? "text-base" : "text-lg sm:text-xl";

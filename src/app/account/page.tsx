@@ -758,7 +758,7 @@ function AccountDashboardContent() {
                   Profile &amp; delivery address
                 </h2>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Synced directly with your PrintX BOS customer record.
+                  Synced directly with your Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> BOS customer record.
                 </p>
               </div>
               <button

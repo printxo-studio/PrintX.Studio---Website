@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Product "${body.name}" (${sku}) published live to PrintX Studio storefront!`,
+      message: `Product "${body.name}" (${sku}) published live to Layers 3D storefront!`,
       product,
       storeUrl: `/products/${product.slug}`,
     }, { status: 201 });

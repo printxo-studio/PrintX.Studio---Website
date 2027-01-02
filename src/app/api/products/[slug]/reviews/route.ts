@@ -111,7 +111,7 @@ export async function POST(
       {
         success: true,
         pendingModeration: true,
-        message: "Thank you! Your review has been submitted and will appear once approved in PrintX Studio BOS.",
+        message: "Thank you! Your review has been submitted and will appear once approved in Layers 3D BOS.",
         review: newReview,
       },
       { status: 201 }

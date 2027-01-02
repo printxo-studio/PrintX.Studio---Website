@@ -64,7 +64,7 @@ export async function POST(request: Request) {
           shippingStatus: "PENDING",
           shippingAddress: formattedAddress,
           shippingMethod: "Standard Surface Logistics",
-          notes: `Order placed via PrintX Studio Storefront.`,
+          notes: `Order placed via Layers 3D Storefront.`,
           items: {
             create: (orderData.items || []).map((it: any) => ({
               productId: it.productId || it.product?.id || null,
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       bosOrderId: savedOrder?.id || null,
       bosOrderNumber: savedOrder?.orderNumber || orderData.orderNumber,
       invoiceUrl: `/api/invoice/${orderData.orderNumber}`,
-      message: "Order confirmed and linked to PrintX Studio BOS single source of truth.",
+      message: "Order confirmed and linked to Layers 3D BOS single source of truth.",
     });
   } catch (error: any) {
     console.error("Order sync error:", error);

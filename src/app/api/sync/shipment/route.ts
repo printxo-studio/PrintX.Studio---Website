@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       success: true,
       shipment: {
         orderNumber,
-        carrier: "PrintX Express Logistics",
+        carrier: "Layers 3D Express Logistics",
         trackingNumber: `PRX-TRK-${orderNumber.slice(-4)}`,
         status: order?.shippingStatus || "PROCESSING",
         timeline: "In Slicing & Additive Manufacturing Queue",
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
               (trackingNumber ? `https://www.delhivery.com/track/package/${trackingNumber}` : null),
             status: status || "SHIPPED",
             shipDate: shippedAt ? new Date(shippedAt) : new Date(),
-            notes: notes || "Dispatched from PrintX Studio.",
+            notes: notes || "Dispatched from Layers 3D.",
           },
         });
 

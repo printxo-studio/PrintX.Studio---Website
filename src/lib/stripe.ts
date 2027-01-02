@@ -38,7 +38,7 @@ export async function createCheckoutSession({
           price_data: {
             currency: "inr",
             product_data: {
-              name: `PrintX Studio Order #${orderNumber}`,
+              name: `Layers 3D Order #${orderNumber}`,
               description: "Precision 3D Printed Products / Custom Prototyping",
             },
             unit_amount: Math.round(amountInINR * 100),

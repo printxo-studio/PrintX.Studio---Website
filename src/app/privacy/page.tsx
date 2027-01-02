@@ -2,7 +2,7 @@ import React from "react";
 
 export const metadata = {
   title: "Privacy Policy",
-  description: "Privacy policy and CAD data protection at PrintX Studio.",
+  description: "Privacy policy and CAD data protection at Layers 3D.",
 };
 
 export default function PrivacyPage() {
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             Payment &amp; billing security
           </h2>
           <p>
-            All payment card data is processed via Stripe using bank-level 256-bit encryption. PrintX Studio does not store raw credit/debit card numbers on its servers.
+            All payment card data is processed via Stripe using bank-level 256-bit encryption. Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> does not store raw credit/debit card numbers on its servers.
           </p>
         </section>
       </div>

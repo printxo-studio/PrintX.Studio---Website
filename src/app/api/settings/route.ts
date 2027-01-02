@@ -17,7 +17,7 @@ export async function GET() {
     let config: any = {
       gstEnabled: false,
       gstin: "",
-      companyName: "PrintX Studio",
+      companyName: "Layers 3D",
       whatsappUrl: process.env.NEXT_PUBLIC_WHATSAPP_URL || "",
       instagramUrl: process.env.NEXT_PUBLIC_INSTAGRAM_URL || "",
       facebookUrl: process.env.NEXT_PUBLIC_FACEBOOK_URL || "",
@@ -25,11 +25,28 @@ export async function GET() {
       freeShippingThreshold: 1499,
       standardShippingFee: 149,
       priorityShippingExtra: 200,
+      footerTagline:
+        "Bespoke 3D printed products, functional engineering components, and rapid on-demand additive manufacturing.",
+      footerAddress: "Coimbatore North, Coimbatore, Tamilnadu - 641027",
+      footerEmail: "printxo.studio@gmail.com",
+      footerPhone: "+91 87784 41324",
+      footerLegalNote: "Stripe, UPI & Cards accepted • Made in India",
+      footerCopyrightName: "Layers 3D",
     };
 
     if (sysRow?.value) {
       try {
-        config = { ...config, ...JSON.parse(sysRow.value) };
+        const sysParsed = JSON.parse(sysRow.value);
+        config = {
+          ...config,
+          ...sysParsed,
+          footerAddress:
+            sysParsed.address && sysParsed.city
+              ? `${sysParsed.address}, ${sysParsed.city}${sysParsed.pincode ? ` - ${sysParsed.pincode}` : ""}`
+              : config.footerAddress,
+          footerEmail: sysParsed.email || config.footerEmail,
+          footerPhone: sysParsed.phone || config.footerPhone,
+        };
       } catch {}
     }
     if (storefrontRow?.value) {
@@ -42,6 +59,12 @@ export async function GET() {
           instagramUrl: parsed.instagramUrl || config.instagramUrl,
           facebookUrl: parsed.facebookUrl || config.facebookUrl,
           amazonUrl: parsed.amazonUrl || config.amazonUrl,
+          footerTagline: parsed.footerTagline?.trim() || config.footerTagline,
+          footerAddress: parsed.footerAddress?.trim() || config.footerAddress,
+          footerEmail: parsed.footerEmail?.trim() || config.footerEmail,
+          footerPhone: parsed.footerPhone?.trim() || config.footerPhone,
+          footerLegalNote: parsed.footerLegalNote?.trim() || config.footerLegalNote,
+          footerCopyrightName: parsed.footerCopyrightName?.trim() || config.footerCopyrightName,
         };
       } catch {}
     }

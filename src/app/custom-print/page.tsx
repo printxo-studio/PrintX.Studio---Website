@@ -315,7 +315,7 @@ export default function CustomPrintPage() {
               <strong className="text-[var(--ink)] font-mono">
                 {quoteNumber || `#${successRequestId}`}
               </strong>
-              . Your request is live in PrintX Studio BOS.
+              . Your request is live in Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> BOS.
             </p>
           </div>
 
@@ -1022,7 +1022,9 @@ export default function CustomPrintPage() {
                   </div>
                   <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2 text-[var(--ink-muted)]">
                     <ShieldCheck className="w-4 h-4 text-[var(--ink)] shrink-0" />
-                    <span>Confidential CAD handling. Official quote synced with PrintX BOS.</span>
+                    <span>
+                      Confidential CAD handling. Official quote synced with Layers<sup className="text-[0.7em] font-bold ml-0.5">3D</sup> BOS.
+                    </span>
                   </div>
                 </div>
               </div>
