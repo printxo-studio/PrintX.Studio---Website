@@ -112,7 +112,7 @@ function NavbarContent() {
       <header className="sticky top-0 z-40 w-full bg-[var(--bg-canvas)]/90 backdrop-blur-md border-b border-[var(--border-subtle)] lg:pl-[96px]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2.5 sm:gap-3">
           <Link href="/" className="min-h-[44px] flex items-center shrink-0">
-            <BrandLogo showTagline />
+            <BrandLogo showTagline animate3D />
           </Link>
 
           <form

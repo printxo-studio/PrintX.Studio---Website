@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 import { normalizeProductColorConfig } from "@/lib/bambu-colors";
 
 export const dynamic = "force-dynamic";
@@ -10,24 +10,30 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
-    const p = await prisma.product.findFirst({
-      where: {
-        OR: [{ slug }, { id: slug }],
-        isPublished: true,
-      },
-      include: {
-        versions: true,
-        categoryRef: true,
-        variants: {
-          where: { isAvailable: true },
-          include: { color: true },
+    const p = await withDbRetry(() =>
+      prisma.product.findFirst({
+        where: {
+          OR: [{ slug }, { id: slug }],
+          isPublished: true,
         },
-        reviews: {
-          where: { isPublished: true },
-          select: { rating: true },
+        include: {
+          versions: {
+            where: { active: true },
+            select: { stlFileUrl: true, active: true },
+            take: 1,
+          },
+          categoryRef: true,
+          variants: {
+            where: { isAvailable: true },
+            include: { color: true },
+          },
+          reviews: {
+            where: { isPublished: true },
+            select: { rating: true },
+          },
         },
-      },
-    });
+      })
+    );
 
     if (!p) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -41,17 +47,13 @@ export async function GET(
       })
       .catch(() => {});
 
-    // Fetch compatible material-colour matrix from WebsiteMaterial & WebsiteColorMaterial
-    const [materials, links] = await Promise.all([
+    // Fetch compatible active materials with retry protection
+    const materials = await withDbRetry(() =>
       prisma.websiteMaterial.findMany({
         where: { isActive: true, isAvailable: true },
         orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
-      }),
-      prisma.websiteColorMaterial.findMany({
-        where: { isAvailable: true },
-        include: { material: true, color: true },
-      }),
-    ]);
+      })
+    );
 
     const allowedMaterialCodes =
       Array.isArray(p.allowedMaterials) && (p.allowedMaterials as any[]).length > 0

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Mail, Phone, MapPin } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import SocialMediaDock from "./SocialMediaDock";
+import { getCachedSettings } from "@/lib/client-cache";
 
 interface FooterSettings {
   footerTagline: string;
@@ -29,8 +30,7 @@ export default function Footer() {
   const [footer, setFooter] = useState<FooterSettings>(DEFAULT_FOOTER);
 
   useEffect(() => {
-    fetch("/api/settings")
-      .then((r) => (r.ok ? r.json() : null))
+    getCachedSettings()
       .then((d) => {
         const s = d?.settings;
         if (!s) return;

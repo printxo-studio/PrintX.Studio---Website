@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry, cachedServerRead } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -20,36 +20,43 @@ export async function GET() {
     const session = await getServerSession();
     const now = new Date();
 
-    const [coupons, saleProducts, banners, storefrontRow, liveAlertsRow] = await Promise.all([
-      prisma.coupon.findMany({
-        where: { isActive: true },
-        orderBy: { value: "desc" },
-        take: 6,
-      }),
-      prisma.product.findMany({
-        where: {
-          isPublished: true,
-          salePrice: { not: null },
-        },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          sellingPrice: true,
-          salePrice: true,
-          updatedAt: true,
-        },
-        orderBy: { updatedAt: "desc" },
-        take: 6,
-      }),
-      prisma.websiteBanner.findMany({
-        where: { isActive: true },
-        orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
-        take: 3,
-      }),
-      prisma.setting.findUnique({ where: { key: "WEBSITE_STOREFRONT_CONFIG" } }),
-      prisma.setting.findUnique({ where: { key: "WEBSITE_LIVE_ALERTS" } }),
-    ]);
+    const [coupons, saleProducts, banners, storefrontRow, liveAlertsRow] = await cachedServerRead(
+      "site:public-notifications:v1",
+      15_000,
+      () =>
+        withDbRetry(() =>
+          Promise.all([
+            prisma.coupon.findMany({
+              where: { isActive: true },
+              orderBy: { value: "desc" },
+              take: 6,
+            }),
+            prisma.product.findMany({
+              where: {
+                isPublished: true,
+                salePrice: { not: null },
+              },
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                sellingPrice: true,
+                salePrice: true,
+                updatedAt: true,
+              },
+              orderBy: { updatedAt: "desc" },
+              take: 6,
+            }),
+            prisma.websiteBanner.findMany({
+              where: { isActive: true },
+              orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
+              take: 3,
+            }),
+            prisma.setting.findUnique({ where: { key: "WEBSITE_STOREFRONT_CONFIG" } }),
+            prisma.setting.findUnique({ where: { key: "WEBSITE_LIVE_ALERTS" } }),
+          ])
+        )
+    );
 
     const notifications: StoreNotification[] = [];
 
@@ -155,35 +162,37 @@ export async function GET() {
 
     // 6. Personalized order / quote notifications if logged in
     if (session?.customerId) {
-      const [recentOrders, activeQuotes] = await Promise.all([
-        prisma.order.findMany({
-          where: { customerId: session.customerId },
-          orderBy: { updatedAt: "desc" },
-          take: 3,
-          select: {
-            id: true,
-            orderNumber: true,
-            overallStatus: true,
-            shippingStatus: true,
-            updatedAt: true,
-          },
-        }),
-        prisma.customPrintRequest.findMany({
-          where: {
-            customerId: session.customerId,
-            status: { in: ["QUOTE_SENT", "UNDER_REVIEW", "IN_PRODUCTION"] },
-          },
-          orderBy: { updatedAt: "desc" },
-          take: 3,
-          select: {
-            id: true,
-            requestNumber: true,
+      const [recentOrders, activeQuotes] = await withDbRetry(() =>
+        Promise.all([
+          prisma.order.findMany({
+            where: { customerId: session.customerId },
+            orderBy: { updatedAt: "desc" },
+            take: 3,
+            select: {
+              id: true,
+              orderNumber: true,
+              overallStatus: true,
+              shippingStatus: true,
+              updatedAt: true,
+            },
+          }),
+          prisma.customPrintRequest.findMany({
+            where: {
+              customerId: session.customerId,
+              status: { in: ["QUOTE_SENT", "UNDER_REVIEW", "IN_PRODUCTION"] },
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 3,
+            select: {
+              id: true,
+              requestNumber: true,
             projectTitle: true,
             status: true,
             updatedAt: true,
           },
         }),
-      ]);
+      ])
+      );
 
       for (const q of activeQuotes) {
         notifications.push({

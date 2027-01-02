@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Product, CartItem, Coupon } from "./types";
+import { getCachedSettings } from "./client-cache";
 
 const CART_STORAGE_KEY = "printxo_cart_v1";
 const WISHLIST_STORAGE_KEY = "printxo_wishlist_v1";
@@ -73,8 +74,7 @@ export function useCart() {
     readCart();
     setIsLoaded(true);
 
-    fetch("/api/settings")
-      .then((r) => (r.ok ? r.json() : null))
+    getCachedSettings()
       .then((data) => {
         const s = data?.settings || {};
         setGstEnabled(s.gstEnabled === true);

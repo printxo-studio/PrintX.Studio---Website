@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 
 export async function GET() {
   try {
@@ -9,9 +9,10 @@ export async function GET() {
       return NextResponse.json({ authenticated: false, customer: null });
     }
 
-    const customer = await prisma.customer.findUnique({
-      where: { id: session.customerId },
-      select: {
+    const customer = await withDbRetry(() =>
+      prisma.customer.findUnique({
+        where: { id: session.customerId },
+        select: {
         id: true,
         customerCode: true,
         name: true,
@@ -28,7 +29,8 @@ export async function GET() {
         status: true,
         createdAt: true,
       },
-    });
+    })
+    );
 
     if (!customer || customer.status === "BLOCKED") {
       return NextResponse.json({ authenticated: false, customer: null });

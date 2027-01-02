@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 import { verifyPassword, createSessionToken, AUTH_COOKIE_NAME } from "@/lib/auth";
 import { z } from "zod";
 
@@ -15,9 +15,26 @@ export async function POST(request: Request) {
 
     const emailNormalized = validated.email.trim().toLowerCase();
 
-    const customer = await prisma.customer.findFirst({
-      where: { email: { equals: emailNormalized, mode: "insensitive" } },
-    });
+    const customer = await withDbRetry(() =>
+      prisma.customer.findFirst({
+        where: { email: { equals: emailNormalized, mode: "insensitive" } },
+        select: {
+          id: true,
+          customerCode: true,
+          email: true,
+          name: true,
+          phone: true,
+          company: true,
+          address: true,
+          city: true,
+          state: true,
+          pincode: true,
+          passwordHash: true,
+          status: true,
+          isDeactivated: true,
+        },
+      })
+    );
 
     if (!customer || !customer.passwordHash) {
       return NextResponse.json(

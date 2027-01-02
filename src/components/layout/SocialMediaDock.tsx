@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { getCachedSettings } from "@/lib/client-cache";
 
 interface SocialMediaDockProps {
   orientation?: "vertical" | "horizontal";
@@ -24,8 +25,7 @@ export default function SocialMediaDock({
   });
 
   useEffect(() => {
-    fetch("/api/settings")
-      .then((r) => (r.ok ? r.json() : null))
+    getCachedSettings()
       .then((d) => {
         const s = d?.settings;
         if (!s) return;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 import { hashPassword, createSessionToken, AUTH_COOKIE_NAME } from "@/lib/auth";
 import { z } from "zod";
 
@@ -23,9 +23,12 @@ export async function POST(request: Request) {
     const emailNormalized = validated.email.trim().toLowerCase();
 
     // Check if customer email already exists
-    const existing = await prisma.customer.findFirst({
-      where: { email: { equals: emailNormalized, mode: "insensitive" } },
-    });
+    const existing = await withDbRetry(() =>
+      prisma.customer.findFirst({
+        where: { email: { equals: emailNormalized, mode: "insensitive" } },
+        select: { id: true },
+      })
+    );
 
     if (existing) {
       return NextResponse.json(
@@ -37,10 +40,11 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(validated.password);
 
     // Generate next customerCode (e.g. CUST-005)
-    const count = await prisma.customer.count();
+    const count = await withDbRetry(() => prisma.customer.count());
     const customerCode = `CUST-${String(count + 1).padStart(3, "0")}`;
 
-    const newCustomer = await prisma.customer.create({
+    const newCustomer = await withDbRetry(() =>
+      prisma.customer.create({
       data: {
         customerCode,
         name: validated.name.trim(),
@@ -57,7 +61,8 @@ export async function POST(request: Request) {
         source: "Website Storefront",
         status: "ACTIVE",
       },
-    });
+    })
+    );
 
     const token = await createSessionToken({
       customerId: newCustomer.id,

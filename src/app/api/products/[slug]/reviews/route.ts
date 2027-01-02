@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth";
 import { z } from "zod";
 
@@ -18,25 +18,29 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
-    const product = await prisma.product.findFirst({
-      where: {
-        OR: [{ slug }, { id: slug }],
-      },
-      select: { id: true, name: true },
-    });
+    const product = await withDbRetry(() =>
+      prisma.product.findFirst({
+        where: {
+          OR: [{ slug }, { id: slug }],
+        },
+        select: { id: true, name: true },
+      })
+    );
 
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    const reviews = await prisma.review.findMany({
-      where: {
-        productId: product.id,
-        isPublished: true,
-        status: "APPROVED",
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const reviews = await withDbRetry(() =>
+      prisma.review.findMany({
+        where: {
+          productId: product.id,
+          isPublished: true,
+          status: "APPROVED",
+        },
+        orderBy: { createdAt: "desc" },
+      })
+    );
 
     const averageRating =
       reviews.length > 0

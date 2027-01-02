@@ -94,31 +94,11 @@ export default function HomePage() {
         const list = Array.isArray(data.products) ? data.products : [];
         setProducts(list);
 
-        // Load real customer reviews from existing /api/products/[slug]/reviews endpoint
-        if (list.length > 0) {
-          try {
-            const reviewResponses = await Promise.all(
-              list.slice(0, 8).map(async (prod: any) => {
-                const res = await fetch(`/api/products/${prod.slug}/reviews`);
-                if (!res.ok) return [];
-                const revData = await res.json();
-                return (revData.reviews || []).map((rev: any) => ({
-                  ...rev,
-                  productName: prod.name,
-                  productSlug: prod.slug,
-                }));
-              })
-            );
-            const flattened = reviewResponses
-              .flat()
-              .sort(
-                (a, b) =>
-                  new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-              );
-            setReviews(flattened);
-          } catch {
-            setReviews([]);
-          }
+        // Use bundled latestReviews directly (eliminates N+1 per-product review calls)
+        if (Array.isArray(data.latestReviews)) {
+          setReviews(data.latestReviews);
+        } else {
+          setReviews([]);
         }
       })
       .catch((err) => {

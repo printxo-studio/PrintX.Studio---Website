@@ -255,10 +255,46 @@
   animation-play-state: paused;
 }
 
+/* One-shot bumpy bounce animation for top-bar "3D" mark, then settles firmly in place */
+@keyframes bumpyBounce3D {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.75) rotate(-8deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.16, 0.88) rotate(3deg);
+  }
+  48% {
+    transform: translateY(-7px) scale(0.95, 1.08) rotate(-2deg);
+  }
+  65% {
+    transform: translateY(2.5px) scale(1.06, 0.94) rotate(1deg);
+  }
+  80% {
+    transform: translateY(-2.5px) scale(0.99, 1.02) rotate(-0.5deg);
+  }
+  92% {
+    transform: translateY(1px) scale(1.01, 0.99) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.brand-3d-bumpy {
+  display: inline-block;
+  transform-origin: bottom center;
+  animation: bumpyBounce3D 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-arrow-x,
   .anim-arrow-y,
-  .review-marquee-track {
+  .review-marquee-track,
+  .brand-3d-bumpy {
     animation: none !important;
   }
 }
